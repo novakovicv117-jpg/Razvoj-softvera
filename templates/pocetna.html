@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block naslov %}Početna{% endblock %}
+{% block sadrzaj %}
+  <section>
+    <h1>Dobro došli!</h1>
+    <p>Izaberite vozilo i period iznajmljivanja.</p>
+    <a class="akcija" href="{{ url_for('stranica', oznaka='vozila') }}">Pronađi vozilo</a>
+    <small>Ponuda vozila je u pripremi.</small>
+  </section>
+  <h2>Pravila iznajmljivanja</h2>
+  <ul>
+    <li>Svaki započeti kalendarski dan računa se kao ceo dan, od rezervisanog početka. Raniji povratak ne umanjuje cenu.</li>
+    <li>Otkazivanje je besplatno najmanje 48 sati pre početka. Kasnije se naplaćuje jedan dan najma.</li>
+    <li>Kilometraža je neograničena. Gorivo plaćate sami.</li>
+    <li>Najam plaćate u agenciji gotovinom ili karticom.</li>
+  </ul>
+{% endblock %}

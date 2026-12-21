@@ -1,0 +1,61 @@
+body {
+  margin: 0;
+  background: #f6f8fb;
+  color: #162c43;
+  font: 1rem/1.6 system-ui, sans-serif;
+}
+
+header {
+  background: white;
+  border-bottom: 1px solid #dce4ec;
+}
+
+nav, main {
+  width: min(68rem, 90%);
+  margin: auto;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.25rem;
+  padding: 1.25rem 0;
+}
+
+nav strong { margin-right: auto; }
+nav a { color: #162c43; text-decoration: none; }
+nav a:hover, nav a[aria-current] {
+  color: #00665d;
+  text-decoration: underline;
+  text-underline-offset: .35rem;
+}
+a:focus-visible { outline: 3px solid #1756a1; outline-offset: 4px; }
+nav span, small { color: #536578; }
+
+section {
+  margin: 2rem 0;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  background: #def4ef;
+  border-radius: 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.15;
+}
+
+.akcija {
+  display: inline-block;
+  padding: .65rem 1.2rem;
+  background: #00665d;
+  color: white;
+  border-radius: .5rem;
+  text-decoration: none;
+}
+.akcija:hover { background: #004b45; }
+
+small { display: block; margin-top: .6rem; }
+ul { padding-left: 1.25rem; margin-bottom: 3rem; }
+li { margin-bottom: .6rem; }

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block naslov %}{{ naslov }}{% endblock %}
+{% block sadrzaj %}
+  <section>
+    <small>Stranica u pripremi</small>
+    <h1>{{ naslov }}</h1>
+    <p>{{ opis }}</p>
+    <a class="akcija" href="{{ url_for('pocetna') }}">Nazad na početnu</a>
+  </section>
+{% endblock %}

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from flask import Flask
+from flask import Flask, abort, render_template
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint, Engine, UniqueConstraint, event
 
@@ -168,9 +168,30 @@ class Naplata(db.Model):
     iznajmljivanje = db.relationship("Iznajmljivanje", back_populates="naplata")
 
 
+stranice = {
+    "vozila": ("Vozila", "Ponuda vozila još nije dostupna."),
+    "rezervacije": ("Moje rezervacije", "Ovde ćete moći da pregledate i menjate rezervacije."),
+    "iznajmljivanja": ("Moja iznajmljivanja", "Ovde ćete videti aktivna i završena iznajmljivanja."),
+    "dokumenti": ("Dokumenti", "Ovde ćete moći da preuzmete ugovore i račune."),
+}
+
+
+@app.context_processor
+def navigacija():
+    return {"stranice": stranice}
+
+
 @app.route("/")
 def pocetna():
-    return "Dobro došli!"
+    return render_template("pocetna.html")
+
+
+@app.route("/<oznaka>")
+def stranica(oznaka):
+    if oznaka not in stranice:
+        abort(404)
+    naslov, opis = stranice[oznaka]
+    return render_template("stranica.html", oznaka=oznaka, naslov=naslov, opis=opis)
 
 
 if __name__ == "__main__":
