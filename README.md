@@ -4,7 +4,7 @@ Studentski projekat iz predmeta Razvoj softvera.
 
 ## Autori
 - Veljko Novaković
-- Strahinja
+- Strahinja Mandić
 
 ## Opis projekta
 Web aplikacija namenjena klijentima rent-a-car agencije. Planirane funkcionalnosti:
