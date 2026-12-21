@@ -11,6 +11,50 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db = SQLAlchemy(app)
 
 
+def inicijalizuj_bazu():
+    """Kreira tabele i dodaje probnu ponudu ako nedostaje."""
+    with app.app_context():
+        db.create_all()
+
+        probna_vozila = [
+            {
+                "marka": "Toyota",
+                "model": "Yaris",
+                "kategorija": "Mali gradski",
+                "godina_proizvodnje": 2022,
+                "registarski_broj": "BG-100-AA",
+                "cena_po_danu": 3500,
+                "status_vozila": "Dostupno",
+            },
+            {
+                "marka": "Škoda",
+                "model": "Octavia",
+                "kategorija": "Porodični",
+                "godina_proizvodnje": 2021,
+                "registarski_broj": "BG-200-BB",
+                "cena_po_danu": 5000,
+                "status_vozila": "U vožnji",
+            },
+            {
+                "marka": "Volkswagen",
+                "model": "Tiguan",
+                "kategorija": "SUV",
+                "godina_proizvodnje": 2020,
+                "registarski_broj": "BG-300-CC",
+                "cena_po_danu": 6500,
+                "status_vozila": "Na servisu",
+            },
+        ]
+
+        postojeci_brojevi = {
+            broj for (broj,) in db.session.query(Vozilo.registarski_broj).all()
+        }
+        for podaci in probna_vozila:
+            if podaci["registarski_broj"] not in postojeci_brojevi:
+                db.session.add(Vozilo(**podaci))
+        db.session.commit()
+
+
 @event.listens_for(Engine, "connect")
 def ukljuci_sqlite_strane_kljuceve(konekcija, _zapis):
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite:"):
@@ -195,4 +239,5 @@ def stranica(oznaka):
 
 
 if __name__ == "__main__":
+    inicijalizuj_bazu()
     app.run(debug=True)
