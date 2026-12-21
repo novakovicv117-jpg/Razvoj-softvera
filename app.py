@@ -1,6 +1,171 @@
+from datetime import date, datetime
+
 from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import CheckConstraint, Engine, UniqueConstraint, event
 
 app = Flask(__name__)
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///rentacar.db"
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+db = SQLAlchemy(app)
+
+
+@event.listens_for(Engine, "connect")
+def ukljuci_sqlite_strane_kljuceve(konekcija, _zapis):
+    if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite:"):
+        kursor = konekcija.cursor()
+        kursor.execute("PRAGMA foreign_keys=ON")
+        kursor.close()
+
+
+class Klijent(db.Model):
+    __tablename__ = "klijent"
+
+    klijent_id = db.Column(db.Integer, primary_key=True)
+    ime = db.Column(db.String(80), nullable=False)
+    prezime = db.Column(db.String(80), nullable=False)
+    telefon = db.Column(db.String(30), nullable=False)
+    email = db.Column(db.String(254), nullable=False)
+    adresa = db.Column(db.String(255), nullable=False)
+    broj_vozacke_dozvole = db.Column(db.String(50), nullable=False, unique=True)
+
+    rezervacije = db.relationship("Rezervacija", back_populates="klijent")
+
+
+class Vozilo(db.Model):
+    __tablename__ = "vozilo"
+    __table_args__ = (
+        CheckConstraint(
+            "status_vozila IN ('Dostupno', 'U vožnji', 'Na servisu')",
+            name="ck_vozilo_status",
+        ),
+        CheckConstraint("cena_po_danu >= 0", name="ck_vozilo_cena_pozitivna"),
+    )
+
+    vozilo_id = db.Column(db.Integer, primary_key=True)
+    marka = db.Column(db.String(80), nullable=False)
+    model = db.Column(db.String(80), nullable=False)
+    kategorija = db.Column(db.String(50), nullable=False)
+    godina_proizvodnje = db.Column(db.Integer, nullable=False)
+    registarski_broj = db.Column(db.String(20), nullable=False, unique=True)
+    cena_po_danu = db.Column(db.Numeric(10, 2), nullable=False)
+    status_vozila = db.Column(db.String(20), nullable=False, default="Dostupno")
+
+    rezervacije = db.relationship("Rezervacija", back_populates="vozilo")
+    iznajmljivanja = db.relationship("Iznajmljivanje", back_populates="vozilo")
+    servisi = db.relationship("Servis", back_populates="vozilo")
+
+
+class Rezervacija(db.Model):
+    __tablename__ = "rezervacija"
+    __table_args__ = (
+        CheckConstraint(
+            "status_rezervacije IN ('U pripremi', 'Potvrđena', 'Otkazana', 'Realizovana')",
+            name="ck_rezervacija_status",
+        ),
+        CheckConstraint("datum_do >= datum_od", name="ck_rezervacija_datumi"),
+        CheckConstraint(
+            "ugovorena_cena_po_danu IS NULL OR ugovorena_cena_po_danu >= 0",
+            name="ck_rezervacija_cena",
+        ),
+    )
+
+    rezervacija_id = db.Column(db.Integer, primary_key=True)
+    klijent_id = db.Column(db.Integer, db.ForeignKey("klijent.klijent_id"), nullable=False)
+    vozilo_id = db.Column(db.Integer, db.ForeignKey("vozilo.vozilo_id"), nullable=False)
+    datum_rezervacije = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    datum_od = db.Column(db.Date, nullable=False)
+    datum_do = db.Column(db.Date, nullable=False)
+    ugovorena_cena_po_danu = db.Column(db.Numeric(10, 2), nullable=True)
+    status_rezervacije = db.Column(db.String(20), nullable=False, default="U pripremi")
+    datum_otkazivanja = db.Column(db.DateTime, nullable=True)
+
+    klijent = db.relationship("Klijent", back_populates="rezervacije")
+    vozilo = db.relationship("Vozilo", back_populates="rezervacije")
+    iznajmljivanje = db.relationship("Iznajmljivanje", back_populates="rezervacija", uselist=False)
+    naplata = db.relationship("Naplata", back_populates="rezervacija", uselist=False)
+
+
+class Iznajmljivanje(db.Model):
+    __tablename__ = "iznajmljivanje"
+    __table_args__ = (
+        CheckConstraint(
+            "status_iznajmljivanja IN ('Aktivno', 'Završeno')",
+            name="ck_iznajmljivanje_status",
+        ),
+        CheckConstraint(
+            "ukupan_iznos IS NULL OR ukupan_iznos >= 0",
+            name="ck_iznajmljivanje_iznos",
+        ),
+    )
+
+    iznajmljivanje_id = db.Column(db.Integer, primary_key=True)
+    rezervacija_id = db.Column(
+        db.Integer, db.ForeignKey("rezervacija.rezervacija_id"), nullable=False, unique=True
+    )
+    vozilo_id = db.Column(db.Integer, db.ForeignKey("vozilo.vozilo_id"), nullable=False)
+    datum_izdavanja = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    datum_vracanja = db.Column(db.DateTime, nullable=True)
+    broj_ugovora = db.Column(db.String(50), nullable=False, unique=True)
+    ukupan_iznos = db.Column(db.Numeric(10, 2), nullable=True)
+    status_iznajmljivanja = db.Column(db.String(20), nullable=False, default="Aktivno")
+
+    rezervacija = db.relationship("Rezervacija", back_populates="iznajmljivanje")
+    vozilo = db.relationship("Vozilo", back_populates="iznajmljivanja")
+    naplata = db.relationship("Naplata", back_populates="iznajmljivanje", uselist=False)
+
+
+class Servis(db.Model):
+    __tablename__ = "servis"
+    __table_args__ = (
+        CheckConstraint("status_servisa IN ('Aktivan', 'Završen')", name="ck_servis_status"),
+        CheckConstraint(
+            "trosak_servisa IS NULL OR trosak_servisa >= 0",
+            name="ck_servis_trosak",
+        ),
+        CheckConstraint(
+            "datum_zavrsetka IS NULL OR datum_zavrsetka >= datum_prijave",
+            name="ck_servis_datumi",
+        ),
+    )
+
+    servis_id = db.Column(db.Integer, primary_key=True)
+    vozilo_id = db.Column(db.Integer, db.ForeignKey("vozilo.vozilo_id"), nullable=False)
+    datum_prijave = db.Column(db.Date, nullable=False, default=date.today)
+    opis_kvara = db.Column(db.Text, nullable=False)
+    datum_zavrsetka = db.Column(db.Date, nullable=True)
+    trosak_servisa = db.Column(db.Numeric(10, 2), nullable=True)
+    status_servisa = db.Column(db.String(20), nullable=False, default="Aktivan")
+
+    vozilo = db.relationship("Vozilo", back_populates="servisi")
+
+
+class Naplata(db.Model):
+    __tablename__ = "naplata"
+    __table_args__ = (
+        CheckConstraint(
+            "vrsta_naplate IN ('Iznajmljivanje', 'Kasno otkazivanje')",
+            name="ck_naplata_vrsta",
+        ),
+        CheckConstraint("iznos >= 0", name="ck_naplata_iznos"),
+        UniqueConstraint("iznajmljivanje_id", name="uq_naplata_iznajmljivanje"),
+    )
+
+    naplata_id = db.Column(db.Integer, primary_key=True)
+    rezervacija_id = db.Column(
+        db.Integer, db.ForeignKey("rezervacija.rezervacija_id"), nullable=False, unique=True
+    )
+    iznajmljivanje_id = db.Column(
+        db.Integer, db.ForeignKey("iznajmljivanje.iznajmljivanje_id"), nullable=True
+    )
+    broj_racuna = db.Column(db.String(50), nullable=False, unique=True)
+    iznos = db.Column(db.Numeric(10, 2), nullable=False)
+    datum_racuna = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    vrsta_naplate = db.Column(db.String(30), nullable=False)
+
+    rezervacija = db.relationship("Rezervacija", back_populates="naplata")
+    iznajmljivanje = db.relationship("Iznajmljivanje", back_populates="naplata")
 
 
 @app.route("/")
