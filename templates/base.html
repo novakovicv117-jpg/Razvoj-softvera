@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block naslov %}{% endblock %} | RS2026 Rent-a-car</title>
+  <title>Rent-a-car agencija</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
 </head>
 <body>
   <header>
     <nav aria-label="Glavna navigacija">
-      <strong>RS2026 Rent-a-car</strong>
+      <strong>Rent-a-car agencija</strong>
       <a href="{{ url_for('pocetna') }}"{% if request.endpoint == 'pocetna' %} aria-current="page"{% endif %}>Početna</a>
       {% for kljuc, (naziv, opis) in stranice.items() %}
         <a href="{{ url_for('stranica', oznaka=kljuc) }}"{% if oznaka == kljuc %} aria-current="page"{% endif %}>{{ naziv }}</a>
