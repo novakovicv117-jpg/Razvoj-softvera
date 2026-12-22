@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block naslov %}Vozila{% endblock %}
+{% block sadrzaj %}
+  <section>
+    <h1>Ponuda vozila</h1>
+    <p>Pregled vozila, kategorija, cena i trenutnog statusa.</p>
+    {% if vozila %}
+    <div class="tabela-omotac">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Marka</th>
+            <th scope="col">Model</th>
+            <th scope="col">Kategorija</th>
+            <th scope="col">Godište</th>
+            <th scope="col">Cena po danu</th>
+            <th scope="col">Status</th>
+            <th scope="col">Akcija</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for vozilo in vozila %}
+          <tr>
+            <td>{{ vozilo.marka }}</td>
+            <td>{{ vozilo.model }}</td>
+            <td>{{ vozilo.kategorija }}</td>
+            <td>{{ vozilo.godina_proizvodnje }}</td>
+            <td>{{ "{:,.2f}".format(vozilo.cena_po_danu).replace(",", "X").replace(".", ",").replace("X", ".") }} RSD</td>
+            <td>{{ vozilo.status_vozila }}</td>
+            <td>
+              {% if vozilo.status_vozila == "Dostupno" %}
+                Rezerviši
+              {% elif vozilo.status_vozila == "U vožnji" %}
+                Proveri termin
+              {% else %}
+                Nedostupno
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p>Ponuda vozila trenutno je prazna.</p>
+    {% endif %}
+  </section>
+{% endblock %}

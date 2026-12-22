@@ -239,6 +239,9 @@ def pocetna():
 def stranica(oznaka):
     if oznaka not in stranice:
         abort(404)
+    if oznaka == "vozila":
+        vozila = Vozilo.query.order_by(Vozilo.marka, Vozilo.model).all()
+        return render_template("vozila.html", oznaka=oznaka, vozila=vozila)
     naslov, opis = stranice[oznaka]
     return render_template("stranica.html", oznaka=oznaka, naslov=naslov, opis=opis)
 

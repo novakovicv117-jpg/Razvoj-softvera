@@ -73,3 +73,18 @@ button.akcija { border: 0; font: inherit; cursor: pointer; }
   font: inherit;
 }
 .prijava [role="alert"] { color: #912020; font-weight: bold; }
+
+.tabela-omotac { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+th, td {
+  padding: .8rem;
+  border-bottom: 1px solid #dce4ec;
+  text-align: left;
+  white-space: nowrap;
+}
+th { color: #004b45; }
+tbody tr:hover { background: #f1f8f6; }
