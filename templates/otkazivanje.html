@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block sadrzaj %}
+  <section>
+    <h1>Otkazivanje rezervacije #{{ r.rezervacija_id }}</h1>
+    {% for poruka in get_flashed_messages() %}
+      <p role="alert">{{ poruka }}</p>
+    {% endfor %}
+    <h2>{{ r.vozilo.marka }} {{ r.vozilo.model }}</h2>
+    <p>Početak najma je {{ pocetak.strftime('%d.%m.%Y. u %H:%M') }} po vremenu u Beogradu.</p>
+    {% if kasno %}
+      <p>Do početka je ostalo manje od 48 sati. Naknada iznosi jednu ugovorenu dnevnu cenu.</p>
+    {% else %}
+      <p>Do početka je ostalo najmanje 48 sati. Otkazivanje je besplatno.</p>
+    {% endif %}
+    <p><strong>Naknada: {{ naknada | string | replace('.', ',') }} RSD</strong></p>
+    <form method="post">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button class="akcija">Potvrdi otkazivanje</button>
+      <a href="{{ url_for('stranica', oznaka='rezervacije') }}">Zadrži rezervaciju</a>
+    </form>
+  </section>
+{% endblock %}

@@ -27,6 +27,10 @@
                     <input type="hidden" name="token" value="{{ token_potvrde }}">
                     <button type="submit">Potvrdi</button>
                   </form>
+                {% elif r.status_rezervacije == "Potvrđena" and sada < pocetak_rezervacije(r) %}
+                  <a href="{{ url_for('otkazi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Otkaži</a>
+                {% elif r.status_rezervacije == "Otkazana" %}
+                  Naknada: {{ r.naplata.iznos if r.naplata else '0,00' }} RSD
                 {% else %}—{% endif %}
               </td>
             </tr>

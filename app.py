@@ -1,4 +1,5 @@
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 from secrets import token_urlsafe
 
@@ -479,6 +480,70 @@ def potvrdi_rezervaciju(rezervacija_id):
     return redirect(url_for("stranica", oznaka="rezervacije"), code=303)
 
 
+ZONA_AGENCIJE = ZoneInfo("Europe/Belgrade")
+
+
+def pocetak_rezervacije(r):
+    return datetime.combine(r.datum_od, time(10), tzinfo=ZONA_AGENCIJE)
+
+
+def sada_utc():
+    return datetime.now(timezone.utc)
+
+
+@app.route("/rezervacije/<int:rezervacija_id>/otkazi", methods=["GET", "POST"])
+def otkazi_rezervaciju(rezervacija_id):
+    upit = Rezervacija.query.filter_by(
+        rezervacija_id=rezervacija_id, klijent_id=g.klijent.klijent_id
+    )
+    r = upit.first_or_404()
+    povratak = url_for("stranica", oznaka="rezervacije")
+    sada = sada_utc()
+    pocetak = pocetak_rezervacije(r)
+    preostalo = pocetak.astimezone(timezone.utc) - sada
+    if r.status_rezervacije != "Potvrđena" or preostalo <= timedelta(0):
+        flash("Otkazivanje je moguće samo za potvrđenu rezervaciju pre početka termina.")
+        return redirect(povratak, code=303)
+
+    kasno = preostalo < timedelta(hours=48)
+    if kasno and r.ugovorena_cena_po_danu is None:
+        abort(409)
+    naknada = r.ugovorena_cena_po_danu if kasno else Decimal("0.00")
+    pregled = [rezervacija_id, str(naknada), kasno]
+    if request.method == "GET":
+        token = token_urlsafe()
+        session["otkazivanje"] = [token, *pregled]
+        return render_template("otkazivanje.html", oznaka="rezervacije", r=r,
+                               pocetak=pocetak, naknada=naknada, kasno=kasno, token=token)
+
+    if session.get("otkazivanje") != [request.form.get("token"), *pregled]:
+        flash("Proverite iznos naknade i ponovo potvrdite otkazivanje.")
+        return redirect(request.path, code=303)
+
+    lokalno = sada.astimezone(ZONA_AGENCIJE).replace(tzinfo=None)
+    try:
+        broj = upit.filter_by(status_rezervacije="Potvrđena").update({
+            "status_rezervacije": "Otkazana", "datum_otkazivanja": lokalno,
+        })
+        if not broj:
+            db.session.rollback()
+            abort(409)
+        if kasno:
+            db.session.add(Naplata(
+                rezervacija_id=rezervacija_id, iznos=naknada,
+                broj_racuna=f"OTK-{rezervacija_id}", datum_racuna=lokalno,
+                vrsta_naplate="Kasno otkazivanje",
+            ))
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash("Otkazivanje nije uspelo. Pokušajte ponovo.")
+    else:
+        flash(f"Rezervacija je otkazana. Naknada: {naknada} RSD.")
+    session.pop("otkazivanje", None)
+    return redirect(povratak, code=303)
+
+
 @app.route("/<oznaka>")
 def stranica(oznaka):
     if oznaka not in stranice:
@@ -492,6 +557,7 @@ def stranica(oznaka):
         return render_template(
             "rezervacije.html", oznaka=oznaka, rezervacije=rezervacije,
             token_potvrde=session["token_potvrde"],
+            sada=sada_utc(), pocetak_rezervacije=pocetak_rezervacije,
         )
     if oznaka == "vozila":
         marka = request.args.get("marka", "").strip()
