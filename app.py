@@ -1,9 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from secrets import token_urlsafe
 
 from prijava import registruj_prijavu
 
-from flask import Flask, abort, render_template, request
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
+from sqlalchemy.exc import SQLAlchemyError
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint, Engine, UniqueConstraint, and_, event, func, or_
 
@@ -309,6 +311,61 @@ def proveri_raspolozivost(vozilo_id):
         greska=greska,
         raspolozivo=raspolozivo,
     )
+
+
+@app.route("/vozila/<int:vozilo_id>/rezervacija", methods=["GET", "POST"])
+def nova_rezervacija(vozilo_id):
+    vozilo = db.get_or_404(Vozilo, vozilo_id)
+    danas = date.today()
+    cuvanje = request.method == "POST"
+    podaci = request.form if cuvanje else request.args
+    od = podaci.get("datum_od", "")
+    do = podaci.get("datum_do", "")
+
+    def forma(greska=None, status=200, **pregled):
+        return render_template(
+            "rezervacija.html", oznaka="vozila", vozilo=vozilo, danas=danas,
+            datum_od=od, datum_do=do, greska=greska, **pregled
+        ), status
+
+    if vozilo.status_vozila == "Na servisu":
+        return forma("Vozilo je na servisu.", 409)
+    if not cuvanje and not od and not do:
+        return forma()
+    try:
+        pocetak = date.fromisoformat(od)
+        kraj = date.fromisoformat(do)
+    except ValueError:
+        return forma("Unesite oba datuma u ispravnom formatu.", 400)
+    if pocetak < danas or kraj < pocetak:
+        return forma("Početak mora biti danas ili kasnije, a kraj najranije na dan početka.", 400)
+    if not vozilo_je_raspolozivo(vozilo_id, pocetak, kraj):
+        return forma("Vozilo nije dostupno za ovaj period. Izaberite drugi termin.", 409)
+
+    dani = (kraj - pocetak).days + 1
+    procena = vozilo.cena_po_danu * dani
+    izbor = [vozilo_id, od, do, str(procena)]
+    if not cuvanje:
+        token = token_urlsafe()
+        session["pregled"] = [token, *izbor]
+        return forma(dani=dani, procena=procena, token=token)
+
+    if session.get("pregled") != [podaci.get("token"), *izbor]:
+        return forma("Pregled je istekao ili se cena promenila. Proverite termin ponovo.", 409)
+    rezervacija = Rezervacija(
+        klijent_id=g.klijent.klijent_id, vozilo_id=vozilo_id,
+        datum_od=pocetak, datum_do=kraj, status_rezervacije="U pripremi",
+    )
+    try:
+        db.session.add(rezervacija)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return forma("Čuvanje nije uspelo. Pokušajte ponovo.", 503)
+    session.pop("pregled", None)
+    flash(f"Rezervacija za {vozilo.marka} {vozilo.model} je sačuvana. "
+          "Status je „U pripremi“. Termin još nije potvrđen.")
+    return redirect(url_for("stranica", oznaka="vozila"), code=303)
 
 
 @app.route("/<oznaka>")

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block sadrzaj %}
+  <section>
+    <h1>{{ vozilo.marka }} {{ vozilo.model }}</h1>
+    <p>{{ vozilo.kategorija }} · {{ vozilo.cena_po_danu | string | replace('.', ',') }} RSD po danu</p>
+    {% if greska %}<p role="alert">{{ greska }}</p>{% endif %}
+    {% if token %}
+      <h2>Pregled rezervacije</h2>
+      <p>Od {{ datum_od }} do {{ datum_do }} · Broj dana: {{ dani }}</p>
+      <p><strong>Procenjena cena: {{ procena | string | replace('.', ',') }} RSD</strong></p>
+      <p>Rezervacija u pripremi ne zauzima termin. Cena se utvrđuje pri potvrdi.</p>
+      <form method="post" action="{{ url_for('nova_rezervacija', vozilo_id=vozilo.vozilo_id) }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="datum_od" value="{{ datum_od }}">
+        <input type="hidden" name="datum_do" value="{{ datum_do }}">
+        <button class="akcija">Sačuvaj rezervaciju</button>
+        <a href="{{ url_for('nova_rezervacija', vozilo_id=vozilo.vozilo_id) }}">Promeni termin</a>
+      </form>
+    {% elif vozilo.status_vozila != "Na servisu" %}
+      <form class="provera-raspolozivosti" method="get">
+        <label>Datum od
+          <input type="date" name="datum_od" min="{{ danas }}" value="{{ datum_od }}" required>
+        </label>
+        <label>Datum do
+          <input type="date" name="datum_do" min="{{ danas }}" value="{{ datum_do }}" required>
+        </label>
+        <button class="akcija">Proveri termin i cenu</button>
+      </form>
+    {% endif %}
+    <p><a href="{{ url_for('stranica', oznaka='vozila') }}">Nazad na ponudu</a></p>
+  </section>
+{% endblock %}

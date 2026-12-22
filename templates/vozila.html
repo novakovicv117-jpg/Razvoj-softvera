@@ -3,6 +3,9 @@
 {% block sadrzaj %}
   <section>
     <h1>Ponuda vozila</h1>
+    {% for poruka in get_flashed_messages() %}
+      <p role="status">{{ poruka }}</p>
+    {% endfor %}
     <p>Pretražite vozila prema marki, modelu, kategoriji, ceni i periodu.</p>
     <form class="filteri-vozila" method="get" action="{{ url_for('stranica', oznaka='vozila') }}">
       <label>Marka
@@ -62,7 +65,7 @@
             <td>{{ vozilo.status_vozila }}</td>
             <td>
               {% if vozilo.status_vozila == "Dostupno" %}
-                Rezerviši
+                <a href="{{ url_for('nova_rezervacija', vozilo_id=vozilo.vozilo_id, datum_od=datum_od, datum_do=datum_do) }}">Rezerviši</a>
               {% elif vozilo.status_vozila == "U vožnji" %}
                 <a href="{{ url_for('proveri_raspolozivost', vozilo_id=vozilo.vozilo_id, datum_od=datum_od, datum_do=datum_do) }}">Proveri termin</a>
               {% else %}
