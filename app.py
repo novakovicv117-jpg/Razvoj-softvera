@@ -215,6 +215,46 @@ class Naplata(db.Model):
     iznajmljivanje = db.relationship("Iznajmljivanje", back_populates="naplata")
 
 
+def uslov_raspolozivosti_vozila(period_od, period_do):
+    """SQL uslov za vozila koja su slobodna tokom celog izabranog perioda."""
+    preklopljena_rezervacija = and_(
+        Rezervacija.status_rezervacije == "Potvrđena",
+        Rezervacija.datum_od <= period_do,
+        Rezervacija.datum_do >= period_od,
+    )
+    preklopljen_najam = and_(
+        Iznajmljivanje.status_iznajmljivanja == "Aktivno",
+        func.date(Iznajmljivanje.datum_izdavanja) <= period_do,
+        or_(
+            Iznajmljivanje.datum_vracanja.is_(None),
+            func.date(Iznajmljivanje.datum_vracanja) >= period_od,
+        ),
+    )
+    preklopljen_servis = and_(
+        Servis.status_servisa == "Aktivan",
+        Servis.datum_prijave <= period_do,
+        or_(Servis.datum_zavrsetka.is_(None), Servis.datum_zavrsetka >= period_od),
+    )
+    return and_(
+        Vozilo.status_vozila != "Na servisu",
+        ~Vozilo.rezervacije.any(preklopljena_rezervacija),
+        ~Vozilo.iznajmljivanja.any(preklopljen_najam),
+        ~Vozilo.servisi.any(preklopljen_servis),
+    )
+
+
+def vozilo_je_raspolozivo(vozilo_id, period_od, period_do):
+    return (
+        db.session.query(Vozilo.vozilo_id)
+        .filter(
+            Vozilo.vozilo_id == vozilo_id,
+            uslov_raspolozivosti_vozila(period_od, period_do),
+        )
+        .first()
+        is not None
+    )
+
+
 stranice = {
     "vozila": ("Vozila", "Ponuda vozila još nije dostupna."),
     "rezervacije": ("Moje rezervacije", "Ovde ćete moći da pregledate i menjate rezervacije."),
@@ -234,6 +274,41 @@ def navigacija():
 @app.route("/")
 def pocetna():
     return render_template("pocetna.html")
+
+
+@app.route("/vozila/<int:vozilo_id>/raspolozivost")
+def proveri_raspolozivost(vozilo_id):
+    vozilo = db.session.get(Vozilo, vozilo_id)
+    if vozilo is None:
+        abort(404)
+
+    datum_od = request.args.get("datum_od", "").strip()
+    datum_do = request.args.get("datum_do", "").strip()
+    greska = None
+    raspolozivo = None
+
+    if bool(datum_od) != bool(datum_do):
+        greska = "Unesite početni i završni datum perioda."
+    elif datum_od and datum_do:
+        try:
+            pocetak = date.fromisoformat(datum_od)
+            kraj = date.fromisoformat(datum_do)
+            if pocetak > kraj:
+                greska = "Početni datum ne može biti posle završnog datuma."
+            else:
+                raspolozivo = vozilo_je_raspolozivo(vozilo_id, pocetak, kraj)
+        except ValueError:
+            greska = "Unesite ispravne datume perioda."
+
+    return render_template(
+        "raspolozivost.html",
+        oznaka="vozila",
+        vozilo=vozilo,
+        datum_od=datum_od,
+        datum_do=datum_do,
+        greska=greska,
+        raspolozivo=raspolozivo,
+    )
 
 
 @app.route("/<oznaka>")
@@ -289,30 +364,7 @@ def stranica(oznaka):
             upit = upit.filter(Vozilo.cena_po_danu <= cena_do)
 
         if period_od is not None and period_do is not None:
-            preklopljena_rezervacija = and_(
-                Rezervacija.status_rezervacije == "Potvrđena",
-                Rezervacija.datum_od <= period_do,
-                Rezervacija.datum_do >= period_od,
-            )
-            preklopljen_najam = and_(
-                Iznajmljivanje.status_iznajmljivanja == "Aktivno",
-                func.date(Iznajmljivanje.datum_izdavanja) <= period_do,
-                or_(
-                    Iznajmljivanje.datum_vracanja.is_(None),
-                    func.date(Iznajmljivanje.datum_vracanja) >= period_od,
-                ),
-            )
-            preklopljen_servis = and_(
-                Servis.status_servisa == "Aktivan",
-                Servis.datum_prijave <= period_do,
-                or_(Servis.datum_zavrsetka.is_(None), Servis.datum_zavrsetka >= period_od),
-            )
-            upit = upit.filter(
-                Vozilo.status_vozila != "Na servisu",
-                ~Vozilo.rezervacije.any(preklopljena_rezervacija),
-                ~Vozilo.iznajmljivanja.any(preklopljen_najam),
-                ~Vozilo.servisi.any(preklopljen_servis),
-            )
+            upit = upit.filter(uslov_raspolozivosti_vozila(period_od, period_do))
 
         vozila = upit.order_by(Vozilo.marka, Vozilo.model).all() if not greska else []
         kategorije = [

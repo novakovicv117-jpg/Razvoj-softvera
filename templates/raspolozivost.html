@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block naslov %}Provera raspoloživosti{% endblock %}
+{% block sadrzaj %}
+  <section>
+    <h1>Provera termina</h1>
+    <p>{{ vozilo.marka }} {{ vozilo.model }} — {{ vozilo.kategorija }}</p>
+    <p>Status vozila: {{ vozilo.status_vozila }}</p>
+    <form class="provera-raspolozivosti" method="get">
+      <label>Datum od
+        <input type="date" name="datum_od" value="{{ datum_od }}" required>
+      </label>
+      <label>Datum do
+        <input type="date" name="datum_do" value="{{ datum_do }}" required>
+      </label>
+      <button class="akcija" type="submit">Proveri termin</button>
+    </form>
+    {% if greska %}<p role="alert">{{ greska }}</p>{% endif %}
+    {% if raspolozivo is sameas true %}
+      <p role="status">Vozilo je raspoloživo za izabrani period.</p>
+    {% elif raspolozivo is sameas false %}
+      <p role="status">Vozilo nije raspoloživo za izabrani period.</p>
+    {% endif %}
+    <a href="{{ url_for('stranica', oznaka='vozila') }}">Nazad na ponudu vozila</a>
+  </section>
+{% endblock %}

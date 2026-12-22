@@ -64,7 +64,7 @@
               {% if vozilo.status_vozila == "Dostupno" %}
                 Rezerviši
               {% elif vozilo.status_vozila == "U vožnji" %}
-                Proveri termin
+                <a href="{{ url_for('proveri_raspolozivost', vozilo_id=vozilo.vozilo_id, datum_od=datum_od, datum_do=datum_do) }}">Proveri termin</a>
               {% else %}
                 Nedostupno
               {% endif %}
