@@ -449,15 +449,50 @@ def obrisi_rezervaciju(rezervacija_id):
     return redirect(url_for("stranica", oznaka="rezervacije"), code=303)
 
 
+@app.route("/rezervacije/<int:rezervacija_id>/potvrdi", methods=["POST"])
+def potvrdi_rezervaciju(rezervacija_id):
+    r = moj_nacrt(rezervacija_id)
+    if request.form.get("token") != session.get("token_potvrde"):
+        abort(400)
+    if not vozilo_je_raspolozivo(r.vozilo_id, r.datum_od, r.datum_do):
+        flash("Vozilo više nije raspoloživo za ovaj period. Rezervacija je ostala u pripremi.")
+        return redirect(url_for("stranica", oznaka="rezervacije"), code=303)
+
+    try:
+        broj = Rezervacija.query.filter_by(
+            rezervacija_id=rezervacija_id,
+            klijent_id=g.klijent.klijent_id,
+            status_rezervacije="U pripremi",
+        ).update({
+            "status_rezervacije": "Potvrđena",
+            "ugovorena_cena_po_danu": r.vozilo.cena_po_danu,
+        })
+        if not broj:
+            db.session.rollback()
+            abort(409)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash("Potvrđivanje nije uspelo. Pokušajte ponovo.")
+    else:
+        flash("Rezervacija je potvrđena.")
+    return redirect(url_for("stranica", oznaka="rezervacije"), code=303)
+
+
 @app.route("/<oznaka>")
 def stranica(oznaka):
     if oznaka not in stranice:
         abort(404)
     if oznaka == "rezervacije":
+        if "token_potvrde" not in session:
+            session["token_potvrde"] = token_urlsafe()
         rezervacije = Rezervacija.query.filter_by(
             klijent_id=g.klijent.klijent_id
         ).order_by(Rezervacija.rezervacija_id.desc()).all()
-        return render_template("rezervacije.html", oznaka=oznaka, rezervacije=rezervacije)
+        return render_template(
+            "rezervacije.html", oznaka=oznaka, rezervacije=rezervacije,
+            token_potvrde=session["token_potvrde"],
+        )
     if oznaka == "vozila":
         marka = request.args.get("marka", "").strip()
         model = request.args.get("model", "").strip()
