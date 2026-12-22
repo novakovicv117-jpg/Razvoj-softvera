@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block sadrzaj %}
+  <section>
+    <h1>Izmena rezervacije #{{ rezervacija.rezervacija_id }}</h1>
+    <p>Izmenom ne zauzimate termin. Cena se utvrđuje pri potvrdi rezervacije.</p>
+    {% if greska %}<p role="alert">{{ greska }}</p>{% endif %}
+    <form class="filteri-vozila" method="post">
+      <input type="hidden" name="token" value="{{ session.token_izmene }}">
+      <label>Vozilo
+        <select name="vozilo_id" required>
+          {% for v in vozila %}
+            <option value="{{ v.vozilo_id }}"
+              {% if request.form.get('vozilo_id', rezervacija.vozilo_id) | int == v.vozilo_id %}selected{% endif %}
+              {% if v.status_vozila == 'Na servisu' %}disabled{% endif %}>
+              {{ v.marka }} {{ v.model }} · {{ v.cena_po_danu }} RSD/dan · {{ v.status_vozila }}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Datum od
+        <input type="date" name="datum_od" min="{{ danas }}" value="{{ request.form.get('datum_od', rezervacija.datum_od) }}" required>
+      </label>
+      <label>Datum do
+        <input type="date" name="datum_do" min="{{ danas }}" value="{{ request.form.get('datum_do', rezervacija.datum_do) }}" required>
+      </label>
+      <button class="akcija">Sačuvaj izmene</button>
+    </form>
+    <a href="{{ url_for('stranica', oznaka='rezervacije') }}">Odustani</a>
+  </section>
+{% endblock %}

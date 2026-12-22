@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block sadrzaj %}
+  <section>
+    <h1>Moje rezervacije</h1>
+    {% for poruka in get_flashed_messages() %}
+      <p role="status">{{ poruka }}</p>
+    {% endfor %}
+    {% if rezervacije %}
+      <div class="tabela-omotac">
+        <table>
+          <thead>
+            <tr><th>Broj</th><th>Vozilo</th><th>Od</th><th>Do</th><th>Status</th><th>Akcija</th></tr>
+          </thead>
+          <tbody>
+          {% for r in rezervacije %}
+            <tr>
+              <td>{{ r.rezervacija_id }}</td>
+              <td>{{ r.vozilo.marka }} {{ r.vozilo.model }}</td>
+              <td>{{ r.datum_od.strftime('%d.%m.%Y.') }}</td>
+              <td>{{ r.datum_do.strftime('%d.%m.%Y.') }}</td>
+              <td>{{ r.status_rezervacije }}</td>
+              <td>
+                {% if r.status_rezervacije == "U pripremi" %}
+                  <a href="{{ url_for('izmeni_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Izmeni</a>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>Još nemate rezervacija.</p>
+    {% endif %}
+    <p><a class="akcija" href="{{ url_for('stranica', oznaka='vozila') }}">Pronađi vozilo</a></p>
+  </section>
+{% endblock %}

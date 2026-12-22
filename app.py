@@ -368,10 +368,68 @@ def nova_rezervacija(vozilo_id):
     return redirect(url_for("stranica", oznaka="vozila"), code=303)
 
 
+def moj_nacrt(rezervacija_id):
+    rezervacija = Rezervacija.query.filter_by(
+        rezervacija_id=rezervacija_id, klijent_id=g.klijent.klijent_id
+    ).first_or_404()
+    if rezervacija.status_rezervacije != "U pripremi":
+        abort(409)
+    return rezervacija
+
+
+@app.route("/rezervacije/<int:rezervacija_id>/izmeni", methods=["GET", "POST"])
+def izmeni_rezervaciju(rezervacija_id):
+    r = moj_nacrt(rezervacija_id)
+    danas = date.today()
+    if "token_izmene" not in session:
+        session["token_izmene"] = token_urlsafe()
+
+    def forma(greska=None, status=200):
+        return render_template(
+            "izmena.html", oznaka="rezervacije", rezervacija=r, danas=danas,
+            vozila=Vozilo.query.order_by(Vozilo.marka, Vozilo.model).all(),
+            greska=greska,
+        ), status
+
+    if request.method == "GET":
+        return forma()
+    if request.form.get("token") != session["token_izmene"]:
+        abort(400)
+    vozilo_id = request.form.get("vozilo_id", type=int)
+    try:
+        od = date.fromisoformat(request.form.get("datum_od", ""))
+        do = date.fromisoformat(request.form.get("datum_do", ""))
+    except ValueError:
+        return forma("Unesite oba datuma.", 400)
+    if od < danas or do < od:
+        return forma("Izaberite početak od danas i kraj koji nije pre početka.", 400)
+    if not vozilo_id or not vozilo_je_raspolozivo(vozilo_id, od, do):
+        return forma("Vozilo nije dostupno za izabrani termin.", 409)
+    try:
+        broj = Rezervacija.query.filter_by(
+            rezervacija_id=r.rezervacija_id, klijent_id=g.klijent.klijent_id,
+            status_rezervacije="U pripremi",
+        ).update({"vozilo_id": vozilo_id, "datum_od": od, "datum_do": do})
+        if not broj:
+            db.session.rollback()
+            abort(409)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return forma("Izmene nisu sačuvane. Pokušajte ponovo.", 503)
+    flash("Izmene su sačuvane. Rezervacija je i dalje u pripremi.")
+    return redirect(url_for("stranica", oznaka="rezervacije"), code=303)
+
+
 @app.route("/<oznaka>")
 def stranica(oznaka):
     if oznaka not in stranice:
         abort(404)
+    if oznaka == "rezervacije":
+        rezervacije = Rezervacija.query.filter_by(
+            klijent_id=g.klijent.klijent_id
+        ).order_by(Rezervacija.rezervacija_id.desc()).all()
+        return render_template("rezervacije.html", oznaka=oznaka, rezervacije=rezervacije)
     if oznaka == "vozila":
         marka = request.args.get("marka", "").strip()
         model = request.args.get("model", "").strip()
