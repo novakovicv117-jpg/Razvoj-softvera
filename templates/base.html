@@ -10,11 +10,15 @@
   <header>
     <nav aria-label="Glavna navigacija">
       <strong>Rent-a-car agencija</strong>
+      {% if g.klijent %}
       <a href="{{ url_for('pocetna') }}"{% if request.endpoint == 'pocetna' %} aria-current="page"{% endif %}>Početna</a>
       {% for kljuc, (naziv, opis) in stranice.items() %}
         <a href="{{ url_for('stranica', oznaka=kljuc) }}"{% if oznaka == kljuc %} aria-current="page"{% endif %}>{{ naziv }}</a>
       {% endfor %}
-      <span aria-disabled="true" title="Prijava još nije dostupna">Odjava</span>
+      <form method="post" action="{{ url_for('odjava') }}">
+        <button class="akcija">Odjava</button>
+      </form>
+      {% endif %}
     </nav>
   </header>
   <main>{% block sadrzaj %}{% endblock %}</main>

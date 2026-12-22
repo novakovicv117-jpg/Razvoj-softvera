@@ -1,5 +1,7 @@
 from datetime import date, datetime
 
+from prijava import registruj_prijavu
+
 from flask import Flask, abort, render_template
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint, Engine, UniqueConstraint, event
@@ -218,6 +220,9 @@ stranice = {
     "iznajmljivanja": ("Moja iznajmljivanja", "Ovde ćete videti aktivna i završena iznajmljivanja."),
     "dokumenti": ("Dokumenti", "Ovde ćete moći da preuzmete ugovore i račune."),
 }
+
+
+registruj_prijavu(app, db, Klijent, stranice)
 
 
 @app.context_processor

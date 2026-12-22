@@ -59,3 +59,17 @@ h1 {
 small { display: block; margin-top: .6rem; }
 ul { padding-left: 1.25rem; margin-bottom: 3rem; }
 li { margin-bottom: .6rem; }
+
+button.akcija { border: 0; font: inherit; cursor: pointer; }
+.prijava { max-width: 34rem; margin-inline: auto; padding: 2rem; }
+.prijava form { display: grid; gap: .8rem; }
+.prijava input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: .5rem;
+  border: 1px solid #536578;
+  border-radius: .4rem;
+  font: inherit;
+}
+.prijava [role="alert"] { color: #912020; font-weight: bold; }

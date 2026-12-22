@@ -2,7 +2,7 @@
 {% block naslov %}Početna{% endblock %}
 {% block sadrzaj %}
   <section>
-    <h1>Dobro došli!</h1>
+    <h1>Dobro došli, {{ g.klijent.ime }}!</h1>
     <p>Izaberite vozilo i period iznajmljivanja.</p>
     <a class="akcija" href="{{ url_for('stranica', oznaka='vozila') }}">Pronađi vozilo</a>
     <small>Ponuda vozila je u pripremi.</small>
