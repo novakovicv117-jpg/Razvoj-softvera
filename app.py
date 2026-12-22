@@ -421,6 +421,34 @@ def izmeni_rezervaciju(rezervacija_id):
     return redirect(url_for("stranica", oznaka="rezervacije"), code=303)
 
 
+@app.route("/rezervacije/<int:rezervacija_id>/obrisi", methods=["GET", "POST"])
+def obrisi_rezervaciju(rezervacija_id):
+    r = moj_nacrt(rezervacija_id)
+    if request.method == "GET":
+        token = token_urlsafe()
+        session["brisanje"] = [rezervacija_id, token]
+        return render_template("brisanje.html", oznaka="rezervacije", r=r, token=token)
+
+    if session.get("brisanje") != [rezervacija_id, request.form.get("token")]:
+        abort(400)
+    try:
+        broj = Rezervacija.query.filter_by(
+            rezervacija_id=rezervacija_id, klijent_id=g.klijent.klijent_id,
+            status_rezervacije="U pripremi",
+        ).delete(synchronize_session=False)
+        if not broj:
+            db.session.rollback()
+            abort(409)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash("Brisanje nije uspelo. Pokušajte ponovo.")
+    else:
+        flash("Rezervacija je obrisana.")
+    session.pop("brisanje", None)
+    return redirect(url_for("stranica", oznaka="rezervacije"), code=303)
+
+
 @app.route("/<oznaka>")
 def stranica(oznaka):
     if oznaka not in stranice:

@@ -22,6 +22,7 @@
               <td>
                 {% if r.status_rezervacije == "U pripremi" %}
                   <a href="{{ url_for('izmeni_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Izmeni</a>
+                  <a href="{{ url_for('obrisi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Obriši</a>
                 {% else %}—{% endif %}
               </td>
             </tr>
