@@ -88,3 +88,22 @@ th, td {
 }
 th { color: #004b45; }
 tbody tr:hover { background: #f1f8f6; }
+
+.filteri-vozila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.filteri-vozila label { display: grid; gap: .3rem; }
+.filteri-vozila input, .filteri-vozila select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .5rem;
+  border: 1px solid #536578;
+  border-radius: .4rem;
+  font: inherit;
+}
+.filteri-dugmad { display: flex; align-items: center; gap: 1rem; }
+.filteri-dugmad button { font: inherit; cursor: pointer; }

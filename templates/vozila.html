@@ -3,7 +3,40 @@
 {% block sadrzaj %}
   <section>
     <h1>Ponuda vozila</h1>
-    <p>Pregled vozila, kategorija, cena i trenutnog statusa.</p>
+    <p>Pretražite vozila prema marki, modelu, kategoriji, ceni i periodu.</p>
+    <form class="filteri-vozila" method="get" action="{{ url_for('stranica', oznaka='vozila') }}">
+      <label>Marka
+        <input type="search" name="marka" value="{{ marka }}" maxlength="80">
+      </label>
+      <label>Model
+        <input type="search" name="model" value="{{ model }}" maxlength="80">
+      </label>
+      <label>Kategorija
+        <select name="kategorija">
+          <option value="">Sve kategorije</option>
+          {% for naziv in kategorije %}
+          <option value="{{ naziv }}"{% if izabrana_kategorija == naziv %} selected{% endif %}>{{ naziv }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Cena od (RSD)
+        <input type="number" name="cena_od" min="0" step="0.01" value="{{ cena_od }}">
+      </label>
+      <label>Cena do (RSD)
+        <input type="number" name="cena_do" min="0" step="0.01" value="{{ cena_do }}">
+      </label>
+      <label>Datum od
+        <input type="date" name="datum_od" value="{{ datum_od }}">
+      </label>
+      <label>Datum do
+        <input type="date" name="datum_do" value="{{ datum_do }}">
+      </label>
+      <div class="filteri-dugmad">
+        <button class="akcija" type="submit">Primeni filtere</button>
+        {% if filteri_aktivni %}<a href="{{ url_for('stranica', oznaka='vozila') }}">Poništi</a>{% endif %}
+      </div>
+    </form>
+    {% if greska %}<p role="alert">{{ greska }}</p>{% endif %}
     {% if vozila %}
     <div class="tabela-omotac">
       <table>
@@ -42,7 +75,7 @@
       </table>
     </div>
     {% else %}
-      <p>Ponuda vozila trenutno je prazna.</p>
+      <p>{% if filteri_aktivni %}Nema vozila koja odgovaraju zadatim filterima.{% else %}Ponuda vozila trenutno je prazna.{% endif %}</p>
     {% endif %}
   </section>
 {% endblock %}

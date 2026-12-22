@@ -1,10 +1,11 @@
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 from prijava import registruj_prijavu
 
-from flask import Flask, abort, render_template
+from flask import Flask, abort, render_template, request
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import CheckConstraint, Engine, UniqueConstraint, event
+from sqlalchemy import CheckConstraint, Engine, UniqueConstraint, and_, event, func, or_
 
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///rentacar.db"
@@ -240,8 +241,102 @@ def stranica(oznaka):
     if oznaka not in stranice:
         abort(404)
     if oznaka == "vozila":
-        vozila = Vozilo.query.order_by(Vozilo.marka, Vozilo.model).all()
-        return render_template("vozila.html", oznaka=oznaka, vozila=vozila)
+        marka = request.args.get("marka", "").strip()
+        model = request.args.get("model", "").strip()
+        kategorija = request.args.get("kategorija", "").strip()
+        cena_od_tekst = request.args.get("cena_od", "").strip()
+        cena_do_tekst = request.args.get("cena_do", "").strip()
+        period_od_tekst = request.args.get("datum_od", "").strip()
+        period_do_tekst = request.args.get("datum_do", "").strip()
+        greska = None
+
+        try:
+            cena_od = Decimal(cena_od_tekst) if cena_od_tekst else None
+            cena_do = Decimal(cena_do_tekst) if cena_do_tekst else None
+            if ((cena_od is not None and not cena_od.is_finite())
+                    or (cena_do is not None and not cena_do.is_finite())):
+                greska = "Unesite konačan iznos cene."
+            elif (cena_od is not None and cena_od < 0) or (cena_do is not None and cena_do < 0):
+                greska = "Cena ne može biti negativna."
+            elif cena_od is not None and cena_do is not None and cena_od > cena_do:
+                greska = "Najniža cena ne može biti veća od najviše cene."
+        except InvalidOperation:
+            cena_od = cena_do = None
+            greska = "Unesite ispravan iznos cene."
+
+        period_od = period_do = None
+        if bool(period_od_tekst) != bool(period_do_tekst):
+            greska = "Unesite početni i završni datum perioda."
+        elif period_od_tekst and period_do_tekst:
+            try:
+                period_od = date.fromisoformat(period_od_tekst)
+                period_do = date.fromisoformat(period_do_tekst)
+                if period_od > period_do:
+                    greska = "Početni datum ne može biti posle završnog datuma."
+            except ValueError:
+                greska = "Unesite ispravne datume perioda."
+
+        upit = Vozilo.query
+        if marka:
+            upit = upit.filter(Vozilo.marka.ilike(f"%{marka}%"))
+        if model:
+            upit = upit.filter(Vozilo.model.ilike(f"%{model}%"))
+        if kategorija:
+            upit = upit.filter_by(kategorija=kategorija)
+        if cena_od is not None:
+            upit = upit.filter(Vozilo.cena_po_danu >= cena_od)
+        if cena_do is not None:
+            upit = upit.filter(Vozilo.cena_po_danu <= cena_do)
+
+        if period_od is not None and period_do is not None:
+            preklopljena_rezervacija = and_(
+                Rezervacija.status_rezervacije == "Potvrđena",
+                Rezervacija.datum_od <= period_do,
+                Rezervacija.datum_do >= period_od,
+            )
+            preklopljen_najam = and_(
+                Iznajmljivanje.status_iznajmljivanja == "Aktivno",
+                func.date(Iznajmljivanje.datum_izdavanja) <= period_do,
+                or_(
+                    Iznajmljivanje.datum_vracanja.is_(None),
+                    func.date(Iznajmljivanje.datum_vracanja) >= period_od,
+                ),
+            )
+            preklopljen_servis = and_(
+                Servis.status_servisa == "Aktivan",
+                Servis.datum_prijave <= period_do,
+                or_(Servis.datum_zavrsetka.is_(None), Servis.datum_zavrsetka >= period_od),
+            )
+            upit = upit.filter(
+                Vozilo.status_vozila != "Na servisu",
+                ~Vozilo.rezervacije.any(preklopljena_rezervacija),
+                ~Vozilo.iznajmljivanja.any(preklopljen_najam),
+                ~Vozilo.servisi.any(preklopljen_servis),
+            )
+
+        vozila = upit.order_by(Vozilo.marka, Vozilo.model).all() if not greska else []
+        kategorije = [
+            red[0]
+            for red in db.session.query(Vozilo.kategorija).distinct().order_by(Vozilo.kategorija)
+        ]
+        return render_template(
+            "vozila.html",
+            oznaka=oznaka,
+            vozila=vozila,
+            kategorije=kategorije,
+            marka=marka,
+            model=model,
+            izabrana_kategorija=kategorija,
+            cena_od=cena_od_tekst,
+            cena_do=cena_do_tekst,
+            datum_od=period_od_tekst,
+            datum_do=period_do_tekst,
+            greska=greska,
+            filteri_aktivni=any((
+                marka, model, kategorija, cena_od_tekst, cena_do_tekst,
+                period_od_tekst, period_do_tekst,
+            )),
+        )
     naslov, opis = stranice[oznaka]
     return render_template("stranica.html", oznaka=oznaka, naslov=naslov, opis=opis)
 
