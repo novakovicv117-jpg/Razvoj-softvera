@@ -16,8 +16,14 @@ Web aplikacija za demonstraciju rada klijenta rent-a-car agencije. Klijent se pr
 - Ako kašnjenje zahvati početak naredne potvrđene rezervacije, aplikacija upozori korisnika. Dogovor sa narednim klijentom obavlja se van aplikacije.
 - Prijava služi za demonstracionu identifikaciju, ne predstavlja bezbednu autentifikaciju. Koristiti samo izmišljene podatke.
 
-## Dijagrami
-ER model i dijagrami toka podataka nalaze se u [DIJAGRAMI.md](DIJAGRAMI.md).
+## Dijagrami i osnova baze podataka
+Rezervacija povezuje klijenta, vozilo i planirani termin. Pri preuzimanju vozila nastaje iznajmljivanje, a pri povratku ili kasnom otkazivanju evidentira se novčana obaveza.
+
+- [Dijagram konteksta](DIJAGRAMI.md#dijagram-konteksta)
+- [DFD nivo 1 – glavni procesi](DIJAGRAMI.md#dfd-nivo-1)
+- [DFD nivo 2 – obrada najma](DIJAGRAMI.md#dfd-nivo-2)
+- [ER model sa ključevima i vezama](DIJAGRAMI.md#er-model)
+- [Osnova baze podataka i primeri obračuna](DIJAGRAMI.md#osnova-baze-podataka)
 
 ## Tehnologije
 Python, Flask, HTML, CSS, SQLite, SQLAlchemy, Jinja2 i ReportLab.
