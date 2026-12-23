@@ -44,6 +44,9 @@
                 {% elif r.status_rezervacije == "Realizovana" and r.iznajmljivanje %}
                   Ugovor {{ r.iznajmljivanje.broj_ugovora }}<br>
                   Preuzeto {{ r.iznajmljivanje.datum_izdavanja.strftime('%d.%m.%Y. u %H:%M') }}
+                  {% if r.iznajmljivanje.ugovor_postoji %}
+                    <br><a href="{{ url_for('preuzmi_ugovor', rezervacija_id=r.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
+                  {% endif %}
                 {% elif r.status_rezervacije == "Otkazana" %}
                   Naknada: {{ r.naplata.iznos if r.naplata else '0,00' }} RSD
                 {% else %}—{% endif %}

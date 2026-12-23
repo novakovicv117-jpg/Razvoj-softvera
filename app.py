@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 from secrets import token_urlsafe
 
 from prijava import registruj_prijavu
+from ugovor import generisi_ugovor, putanja_ugovora
+from flask import send_file
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import SQLAlchemyError
@@ -139,6 +141,11 @@ class Rezervacija(db.Model):
 
 class Iznajmljivanje(db.Model):
     __tablename__ = "iznajmljivanje"
+
+    @property
+    def ugovor_postoji(self):
+        return putanja_ugovora(app.instance_path, self.rezervacija_id).is_file()
+
     __table_args__ = (
         CheckConstraint(
             "status_iznajmljivanja IN ('Aktivno', 'Završeno')",
@@ -565,6 +572,8 @@ def zapocni_voznju(rezervacija_id):
     povratak = url_for("stranica", oznaka="rezervacije")
     lokalno = sada.astimezone(ZONA_AGENCIJE).replace(tzinfo=None)
     broj_ugovora = f"UG-{rezervacija_id}"
+    putanja = putanja_ugovora(app.instance_path, rezervacija_id)
+    kreiran = False
     try:
         # Promena u istoj transakciji izuzima sopstvenu rezervaciju iz provere.
         promenjeno = upit.filter_by(status_rezervacije="Potvrđena").update(
@@ -582,18 +591,42 @@ def zapocni_voznju(rezervacija_id):
             db.session.rollback()
             flash("Vozilo nije dostupno za preuzimanje. Rezervacija ostaje potvrđena.")
             return redirect(povratak, code=303)
-        db.session.add(Iznajmljivanje(
+        najam = Iznajmljivanje(
             rezervacija_id=rezervacija_id, vozilo_id=r.vozilo_id,
             datum_izdavanja=lokalno, broj_ugovora=broj_ugovora,
             status_iznajmljivanja="Aktivno",
-        ))
+        )
+        db.session.add(najam)
+        db.session.flush()
+        pdf = generisi_ugovor(r, najam)
+        putanja.parent.mkdir(parents=True, exist_ok=True)
+        with putanja.open("xb") as fajl:
+            kreiran = True
+            fajl.write(pdf)
         db.session.commit()
-    except SQLAlchemyError:
+    except Exception:
         db.session.rollback()
+        app.logger.exception("Neuspešno izdavanje vozila za rezervaciju %s", rezervacija_id)
+        if kreiran:
+            putanja.unlink(missing_ok=True)
         flash("Vožnja nije započeta. Pokušajte ponovo.")
     else:
         flash(f"Vožnja je započeta. Broj ugovora: {broj_ugovora}.")
     return redirect(povratak, code=303)
+
+
+@app.get("/rezervacije/<int:rezervacija_id>/ugovor")
+def preuzmi_ugovor(rezervacija_id):
+    r = Rezervacija.query.filter_by(
+        rezervacija_id=rezervacija_id, klijent_id=g.klijent.klijent_id,
+        status_rezervacije="Realizovana",
+    ).first_or_404()
+    putanja = putanja_ugovora(app.instance_path, rezervacija_id)
+    if not r.iznajmljivanje or not putanja.is_file():
+        abort(404)
+    odgovor = send_file(putanja, as_attachment=True, mimetype="application/pdf")
+    odgovor.cache_control.no_store = True
+    return odgovor
 
 
 @app.route("/<oznaka>")
