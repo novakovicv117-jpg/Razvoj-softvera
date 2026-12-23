@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from secrets import token_urlsafe
 
 from prijava import registruj_prijavu
@@ -40,8 +40,8 @@ def inicijalizuj_bazu():
                 "kategorija": "Porodični",
                 "godina_proizvodnje": 2021,
                 "registarski_broj": "BG-200-BB",
-                "cena_po_danu": 5000,
-                "status_vozila": "U vožnji",
+                "cena_po_danu": 4000,
+                "status_vozila": "Dostupno",
             },
             {
                 "marka": "Volkswagen",
@@ -49,17 +49,44 @@ def inicijalizuj_bazu():
                 "kategorija": "SUV",
                 "godina_proizvodnje": 2020,
                 "registarski_broj": "BG-300-CC",
-                "cena_po_danu": 6500,
-                "status_vozila": "Na servisu",
+                "cena_po_danu": 4000,
+                "status_vozila": "Dostupno",
+            },
+            {
+                "marka": "Renault",
+                "model": "Clio",
+                "kategorija": "Mali gradski",
+                "godina_proizvodnje": 2021,
+                "registarski_broj": "BG-400-DD",
+                "cena_po_danu": 3500,
+                "status_vozila": "Dostupno",
+            },
+            {
+                "marka": "Volkswagen",
+                "model": "Polo",
+                "kategorija": "Mali gradski",
+                "godina_proizvodnje": 2023,
+                "registarski_broj": "BG-500-EE",
+                "cena_po_danu": 3500,
+                "status_vozila": "Dostupno",
             },
         ]
 
-        postojeci_brojevi = {
-            broj for (broj,) in db.session.query(Vozilo.registarski_broj).all()
-        }
+        postojeca = {v.registarski_broj: v for v in Vozilo.query.all()}
+        stari_probni_statusi = {"BG-200-BB": ("U vožnji", 5000),
+                               "BG-300-CC": ("Na servisu", 6500)}
         for podaci in probna_vozila:
-            if podaci["registarski_broj"] not in postojeci_brojevi:
+            broj = podaci["registarski_broj"]
+            vozilo = postojeca.get(broj)
+            if vozilo is None:
                 db.session.add(Vozilo(**podaci))
+                continue
+            # Stari demonstracioni status bez povezanih zapisa nije stvarni najam/servis.
+            if (stari_probni_statusi.get(broj) == (vozilo.status_vozila, vozilo.cena_po_danu)
+                    and not vozilo.rezervacije and not vozilo.iznajmljivanja and not vozilo.servisi):
+                vozilo.status_vozila = "Dostupno"
+            # Menja se cenovnik, ne već ugovorena cena rezervacije.
+            vozilo.cena_po_danu = podaci["cena_po_danu"]
         db.session.commit()
 
 
@@ -236,8 +263,8 @@ def uslov_raspolozivosti_vozila(period_od, period_do):
         Iznajmljivanje.status_iznajmljivanja == "Aktivno",
         func.date(Iznajmljivanje.datum_izdavanja) <= period_do,
         or_(
-            Iznajmljivanje.datum_vracanja.is_(None),
-            func.date(Iznajmljivanje.datum_vracanja) >= period_od,
+            Iznajmljivanje.rezervacija.has(Rezervacija.datum_do >= period_od),
+            Iznajmljivanje.rezervacija.has(Rezervacija.datum_do < date.today()),
         ),
     )
     preklopljen_servis = and_(
@@ -247,6 +274,9 @@ def uslov_raspolozivosti_vozila(period_od, period_do):
     )
     return and_(
         Vozilo.status_vozila != "Na servisu",
+        # Bez aktivnog najma ne postoji pouzdan plan povratka vozila u vožnji.
+        or_(Vozilo.status_vozila != "U vožnji",
+            Vozilo.iznajmljivanja.any(Iznajmljivanje.status_iznajmljivanja == "Aktivno")),
         ~Vozilo.rezervacije.any(preklopljena_rezervacija),
         ~Vozilo.iznajmljivanja.any(preklopljen_najam),
         ~Vozilo.servisi.any(preklopljen_servis),
@@ -303,8 +333,8 @@ def proveri_raspolozivost(vozilo_id):
         try:
             pocetak = date.fromisoformat(datum_od)
             kraj = date.fromisoformat(datum_do)
-            if pocetak > kraj:
-                greska = "Početni datum ne može biti posle završnog datuma."
+            if pocetak < date.today() or pocetak > kraj:
+                greska = "Izaberite početak od danas i kraj koji nije pre početka."
             else:
                 raspolozivo = vozilo_je_raspolozivo(vozilo_id, pocetak, kraj)
         except ValueError:
@@ -316,6 +346,7 @@ def proveri_raspolozivost(vozilo_id):
         vozilo=vozilo,
         datum_od=datum_od,
         datum_do=datum_do,
+        danas=date.today(),
         greska=greska,
         raspolozivo=raspolozivo,
     )
@@ -666,78 +697,35 @@ def stranica(oznaka):
             termin_preuzimanja=termin_preuzimanja,
         )
     if oznaka == "vozila":
-        marka = request.args.get("marka", "").strip()
-        model = request.args.get("model", "").strip()
-        kategorija = request.args.get("kategorija", "").strip()
-        cena_od_tekst = request.args.get("cena_od", "").strip()
-        cena_do_tekst = request.args.get("cena_do", "").strip()
-        period_od_tekst = request.args.get("datum_od", "").strip()
-        period_do_tekst = request.args.get("datum_do", "").strip()
+        datum_od = request.args.get("datum_od", "").strip()
+        datum_do = request.args.get("datum_do", "").strip()
+        danas = date.today()
         greska = None
-
-        try:
-            cena_od = Decimal(cena_od_tekst) if cena_od_tekst else None
-            cena_do = Decimal(cena_do_tekst) if cena_do_tekst else None
-            if ((cena_od is not None and not cena_od.is_finite())
-                    or (cena_do is not None and not cena_do.is_finite())):
-                greska = "Unesite konačan iznos cene."
-            elif (cena_od is not None and cena_od < 0) or (cena_do is not None and cena_do < 0):
-                greska = "Cena ne može biti negativna."
-            elif cena_od is not None and cena_do is not None and cena_od > cena_do:
-                greska = "Najniža cena ne može biti veća od najviše cene."
-        except InvalidOperation:
-            cena_od = cena_do = None
-            greska = "Unesite ispravan iznos cene."
-
         period_od = period_do = None
-        if bool(period_od_tekst) != bool(period_do_tekst):
+        filteri_aktivni = bool(datum_od or datum_do)
+        if bool(datum_od) != bool(datum_do):
             greska = "Unesite početni i završni datum perioda."
-        elif period_od_tekst and period_do_tekst:
+        elif filteri_aktivni:
             try:
-                period_od = date.fromisoformat(period_od_tekst)
-                period_do = date.fromisoformat(period_do_tekst)
-                if period_od > period_do:
-                    greska = "Početni datum ne može biti posle završnog datuma."
+                period_od = date.fromisoformat(datum_od)
+                period_do = date.fromisoformat(datum_do)
+                if period_od < danas or period_do < period_od:
+                    greska = "Izaberite početak od danas i kraj koji nije pre početka."
             except ValueError:
                 greska = "Unesite ispravne datume perioda."
 
         upit = Vozilo.query
-        if marka:
-            upit = upit.filter(Vozilo.marka.ilike(f"%{marka}%"))
-        if model:
-            upit = upit.filter(Vozilo.model.ilike(f"%{model}%"))
-        if kategorija:
-            upit = upit.filter_by(kategorija=kategorija)
-        if cena_od is not None:
-            upit = upit.filter(Vozilo.cena_po_danu >= cena_od)
-        if cena_do is not None:
-            upit = upit.filter(Vozilo.cena_po_danu <= cena_do)
-
-        if period_od is not None and period_do is not None:
+        if filteri_aktivni and not greska:
             upit = upit.filter(uslov_raspolozivosti_vozila(period_od, period_do))
-
         vozila = upit.order_by(Vozilo.marka, Vozilo.model).all() if not greska else []
-        kategorije = [
-            red[0]
-            for red in db.session.query(Vozilo.kategorija).distinct().order_by(Vozilo.kategorija)
-        ]
+        dostupna_danas = set()
+        if not greska and not filteri_aktivni:
+            dostupna_danas = {v_id for (v_id,) in db.session.query(Vozilo.vozilo_id)
+                              .filter(uslov_raspolozivosti_vozila(danas, danas)).all()}
         return render_template(
-            "vozila.html",
-            oznaka=oznaka,
-            vozila=vozila,
-            kategorije=kategorije,
-            marka=marka,
-            model=model,
-            izabrana_kategorija=kategorija,
-            cena_od=cena_od_tekst,
-            cena_do=cena_do_tekst,
-            datum_od=period_od_tekst,
-            datum_do=period_do_tekst,
-            greska=greska,
-            filteri_aktivni=any((
-                marka, model, kategorija, cena_od_tekst, cena_do_tekst,
-                period_od_tekst, period_do_tekst,
-            )),
+            "vozila.html", oznaka=oznaka, vozila=vozila, danas=danas,
+            datum_od=datum_od, datum_do=datum_do, greska=greska,
+            filteri_aktivni=filteri_aktivni, dostupna_danas=dostupna_danas,
         )
     naslov, opis = stranice[oznaka]
     return render_template("stranica.html", oznaka=oznaka, naslov=naslov, opis=opis)

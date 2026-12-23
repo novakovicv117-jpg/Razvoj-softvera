@@ -2,25 +2,25 @@
 {% block naslov %}Provera raspoloživosti{% endblock %}
 {% block sadrzaj %}
   <section>
-    <h1>Provera termina</h1>
+    <h1>Provera dostupnosti</h1>
     <p>{{ vozilo.marka }} {{ vozilo.model }} — {{ vozilo.kategorija }}</p>
     <p>Status vozila: {{ vozilo.status_vozila }}</p>
     <form class="provera-raspolozivosti" method="get">
       <label>Datum od
-        <input type="date" name="datum_od" value="{{ datum_od }}" required>
+        <input type="date" min="{{ danas }}" name="datum_od" value="{{ datum_od }}" required>
       </label>
       <label>Datum do
-        <input type="date" name="datum_do" value="{{ datum_do }}" required>
+        <input type="date" min="{{ danas }}" name="datum_do" value="{{ datum_do }}" required>
       </label>
-      <button class="akcija" type="submit">Proveri termin</button>
+      <button class="akcija" type="submit">Proveri dostupnost</button>
     </form>
     {% if greska %}<p role="alert">{{ greska }}</p>{% endif %}
     {% if raspolozivo is sameas true %}
-      <p role="status">Vozilo je raspoloživo za izabrani period.</p>
+      <p role="status">Vozilo je prema planu raspoloživo za izabrani period.</p>
       <p><a class="akcija" href="{{ url_for('nova_rezervacija', vozilo_id=vozilo.vozilo_id, datum_od=datum_od, datum_do=datum_do) }}">Rezerviši</a></p>
     {% elif raspolozivo is sameas false %}
       <p role="status">Vozilo nije raspoloživo za izabrani period.</p>
     {% endif %}
-    <a href="{{ url_for('stranica', oznaka='vozila') }}">Nazad na ponudu vozila</a>
+    <a class="akcija sporedna" href="{{ url_for('stranica', oznaka='vozila') }}">Nazad na ponudu vozila</a>
   </section>
 {% endblock %}

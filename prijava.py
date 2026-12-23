@@ -21,7 +21,8 @@ def proveri(podaci):
     for kljuc, (naziv, _, duzina) in POLJA.items():
         vrednost = podaci.get(kljuc, "").strip()
         if not vrednost:
-            greske[kljuc] = f"Polje „{naziv}“ je obavezno."
+            if kljuc != "adresa":
+                greske[kljuc] = f"Polje „{naziv}“ je obavezno."
         elif len(vrednost) > duzina:
             greske[kljuc] = f"Polje „{naziv}“ može imati najviše {duzina} znakova."
         elif kljuc in ("ime", "prezime"):
@@ -29,8 +30,10 @@ def proveri(podaci):
                 c.isalpha() or c in " -'’." for c in vrednost
             ):
                 greske[kljuc] = f"Polje „{naziv}“ ne sme sadržati brojeve ili nedozvoljene znakove."
+        elif kljuc == "email" and "@" not in vrednost:
+            greske[kljuc] = "Znak @ je obavezan."
         elif kljuc == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", vrednost):
-            greske[kljuc] = "Email adresa mora sadržati @ i ispravan domen."
+            greske[kljuc] = "Unesite ispravnu email adresu."
         elif kljuc == "telefon":
             if not re.fullmatch(r"\+?[0-9 ()/-]+", vrednost) or sum(c in "0123456789" for c in vrednost) < 6:
                 greske[kljuc] = "Broj telefona mora sadržati najmanje 6 cifara, bez slova."

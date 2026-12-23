@@ -14,7 +14,7 @@
         <input type="hidden" name="datum_od" value="{{ datum_od }}">
         <input type="hidden" name="datum_do" value="{{ datum_do }}">
         <button class="akcija">Sačuvaj rezervaciju</button>
-        <a href="{{ url_for('nova_rezervacija', vozilo_id=vozilo.vozilo_id) }}">Promeni termin</a>
+        <a class="akcija sporedna" href="{{ url_for('nova_rezervacija', vozilo_id=vozilo.vozilo_id) }}">Promeni termin</a>
       </form>
     {% elif vozilo.status_vozila != "Na servisu" %}
       <form class="provera-raspolozivosti" method="get">
@@ -24,9 +24,9 @@
         <label>Datum do
           <input type="date" name="datum_do" min="{{ danas }}" value="{{ datum_do }}" required>
         </label>
-        <button class="akcija">Proveri termin i cenu</button>
+        <button class="akcija">Prikaži cenu i nastavi</button>
       </form>
     {% endif %}
-    <p><a href="{{ url_for('stranica', oznaka='vozila') }}">Nazad na ponudu</a></p>
+    <p><a class="akcija sporedna" href="{{ url_for('stranica', oznaka='vozila') }}">Nazad na ponudu</a></p>
   </section>
 {% endblock %}

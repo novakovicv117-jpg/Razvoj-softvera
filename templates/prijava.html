@@ -3,15 +3,14 @@
 {% block sadrzaj %}
   <section class="prijava">
     <h1>Prijava</h1>
-    <p>Unesite sva polja. Za ovu demonstraciju koristite samo izmišljene podatke.</p>
     {% if greska %}<p role="alert">{{ greska }}</p>{% endif %}
     {% set greske = greske|default({}) %}
     <form method="post" action="{{ url_for('prijava') }}" novalidate id="forma-prijave">
       {% for kljuc, (naziv, tip, duzina) in polja.items() %}
         <div>
-          <label for="prijava-{{ kljuc }}">{{ naziv }}</label>
+          <label for="prijava-{{ kljuc }}">{{ naziv }}{% if kljuc == "adresa" %} (opciono){% endif %}</label>
           <input id="prijava-{{ kljuc }}" name="{{ kljuc }}" type="{{ tip }}" maxlength="{{ duzina }}"
-                 value="{{ podaci.get(kljuc, '') }}" required data-naziv="{{ naziv }}"
+                 value="{{ podaci.get(kljuc, '') }}" {% if kljuc != "adresa" %}required{% endif %} data-naziv="{{ naziv }}"
                  aria-describedby="greska-{{ kljuc }}"{% if greske.get(kljuc) %} aria-invalid="true"{% endif %}
                  {% if kljuc == 'broj_vozacke_dozvole' %}inputmode="numeric" minlength="9" pattern="[0-9]{9,50}"{% endif %}>
           <span class="greska-polja" id="greska-{{ kljuc }}" aria-live="polite">{{ greske.get(kljuc, '') }}</span>
@@ -25,13 +24,14 @@
     function proveriPolje(polje) {
       const v = polje.value.trim();
       const naziv = polje.dataset.naziv;
-      if (!v) return "Polje „" + naziv + "“ je obavezno.";
+      if (!v) return polje.required ? "Polje „" + naziv + "“ je obavezno." : "";
       if (v.length > polje.maxLength) return "Polje „" + naziv + "“ može imati najviše " + polje.maxLength + " znakova.";
       if (["ime", "prezime"].includes(polje.name) &&
           (!/\p{L}/u.test(v) || !/^[\p{L} '’.\-]+$/u.test(v)))
         return "Polje „" + naziv + "“ ne sme sadržati brojeve ili nedozvoljene znakove.";
+      if (polje.name === "email" && !v.includes("@")) return "Znak @ je obavezan.";
       if (polje.name === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))
-        return "Email adresa mora sadržati @ i ispravan domen.";
+        return "Unesite ispravnu email adresu.";
       if (polje.name === "telefon" &&
           (!/^\+?[0-9 ()\/-]+$/.test(v) || (v.match(/[0-9]/g) || []).length < 6))
         return "Broj telefona mora sadržati najmanje 6 cifara, bez slova.";

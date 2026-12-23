@@ -15,8 +15,8 @@
     <p><strong>Naknada: {{ naknada | string | replace('.', ',') }} RSD</strong></p>
     <form method="post">
       <input type="hidden" name="token" value="{{ token }}">
-      <button class="akcija">Potvrdi otkazivanje</button>
-      <a href="{{ url_for('stranica', oznaka='rezervacije') }}">Zadrži rezervaciju</a>
+      <button class="akcija opasna">Potvrdi otkazivanje</button>
+      <a class="akcija sporedna" href="{{ url_for('stranica', oznaka='rezervacije') }}">Zadrži rezervaciju</a>
     </form>
   </section>
 {% endblock %}

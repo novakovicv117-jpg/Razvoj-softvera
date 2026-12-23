@@ -81,7 +81,7 @@ def generisi_ugovor(r, najam):
         Spacer(1, 18),
         tabela([
             ("Klijent", f"{klijent.ime} {klijent.prezime}"),
-            ("Adresa", klijent.adresa),
+            ("Adresa", klijent.adresa or "Nije navedena"),
             ("Vozačka dozvola", klijent.broj_vozacke_dozvole),
             ("Vozilo", f"{vozilo.marka} {vozilo.model}"),
             ("Registarski broj", vozilo.registarski_broj),

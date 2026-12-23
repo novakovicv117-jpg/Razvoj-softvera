@@ -21,14 +21,14 @@
               <td>{{ r.status_rezervacije }}</td>
               <td>
                 {% if r.status_rezervacije == "U pripremi" %}
-                  <a href="{{ url_for('izmeni_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Izmeni</a>
-                  <a href="{{ url_for('obrisi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Obriši</a>
+                  <a class="akcija" href="{{ url_for('izmeni_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Izmeni</a>
+                  <a class="akcija opasna" href="{{ url_for('obrisi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Obriši</a>
                   <form method="post" action="{{ url_for('potvrdi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">
                     <input type="hidden" name="token" value="{{ token_potvrde }}">
-                    <button type="submit">Potvrdi</button>
+                    <button class="akcija" type="submit">Potvrdi</button>
                   </form>
                 {% elif r.status_rezervacije == "Potvrđena" and sada < pocetak_rezervacije(r) %}
-                  <a href="{{ url_for('otkazi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Otkaži</a>
+                  <a class="akcija opasna" href="{{ url_for('otkazi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Otkaži</a>
                 {% elif r.status_rezervacije == "Potvrđena" %}
                   {% if not termin_preuzimanja(r, sada) %}
                     Termin je istekao
@@ -45,7 +45,7 @@
                   Ugovor {{ r.iznajmljivanje.broj_ugovora }}<br>
                   Preuzeto {{ r.iznajmljivanje.datum_izdavanja.strftime('%d.%m.%Y. u %H:%M') }}
                   {% if r.iznajmljivanje.ugovor_postoji %}
-                    <br><a href="{{ url_for('preuzmi_ugovor', rezervacija_id=r.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
+                    <br><a class="akcija" href="{{ url_for('preuzmi_ugovor', rezervacija_id=r.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
                   {% endif %}
                 {% elif r.status_rezervacije == "Otkazana" %}
                   Naknada: {{ r.naplata.iznos if r.naplata else '0,00' }} RSD

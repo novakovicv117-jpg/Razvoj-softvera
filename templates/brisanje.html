@@ -6,8 +6,8 @@
     <p>Da li želite trajno da obrišete ovu rezervaciju u pripremi?</p>
     <form method="post">
       <input type="hidden" name="token" value="{{ token }}">
-      <button class="akcija">Trajno obriši</button>
-      <a href="{{ url_for('stranica', oznaka='rezervacije') }}">Odustani</a>
+      <button class="akcija opasna">Trajno obriši</button>
+      <a class="akcija sporedna" href="{{ url_for('stranica', oznaka='rezervacije') }}">Odustani</a>
     </form>
   </section>
 {% endblock %}

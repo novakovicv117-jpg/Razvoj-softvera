@@ -20,7 +20,7 @@
           <div><dt>{{ "Procenjeni" if aktivno else "Konačni" }} iznos</dt><dd>{{ iznos(ukupno) if ukupno is not none else '—' }}</dd></div>
         </dl>
         {% if najam.ugovor_postoji %}
-          <a href="{{ url_for('preuzmi_ugovor', rezervacija_id=r.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
+          <a class="akcija" href="{{ url_for('preuzmi_ugovor', rezervacija_id=r.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
         {% endif %}
       </article>
     {% else %}

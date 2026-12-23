@@ -157,3 +157,45 @@ tbody tr:hover { background: #f1f8f6; }
   font-weight: 600;
 }
 .prijava .greska-polja:empty { display: none; }
+
+/* Jedinstven izgled akcija na svim stranicama, uključujući nove šablone. */
+main a[href], button, .akcija {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  box-sizing: border-box;
+  padding: .58rem .95rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: #00665d;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  vertical-align: middle;
+}
+main a[href]:hover, button:hover, .akcija:hover { background: #004b45; color: #fff; }
+main a.sporedna, button.sporedna, .akcija.sporedna {
+  background: #fff;
+  border-color: #00665d;
+  color: #00665d;
+}
+main a.sporedna:hover, button.sporedna:hover { background: #e7f5f1; color: #004b45; }
+main a.opasna, button.opasna { background: #a12636; color: #fff; }
+main a.opasna:hover, button.opasna:hover { background: #811b29; }
+button:focus-visible, main a[href]:focus-visible {
+  outline: 3px solid #1756a1;
+  outline-offset: 3px;
+}
+button:disabled { opacity: .55; cursor: not-allowed; }
+td a.akcija, td button, td form { margin: .2rem .25rem .2rem 0; }
+td form { display: inline-block; vertical-align: middle; }
+.filteri-datumi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filteri-datumi .filteri-dugmad { grid-column: 1 / -1; flex-wrap: wrap; }
+@media (max-width: 36rem) {
+  .filteri-datumi { grid-template-columns: 1fr; }
+}
