@@ -29,6 +29,21 @@
                   </form>
                 {% elif r.status_rezervacije == "Potvrđena" and sada < pocetak_rezervacije(r) %}
                   <a href="{{ url_for('otkazi_rezervaciju', rezervacija_id=r.rezervacija_id) }}">Otkaži</a>
+                {% elif r.status_rezervacije == "Potvrđena" %}
+                  {% if not termin_preuzimanja(r, sada) %}
+                    Termin je istekao
+                  {% elif r.vozilo.status_vozila != "Dostupno" %}
+                    Vozilo nije dostupno
+                  {% else %}
+                    <form method="post" action="{{ url_for('zapocni_voznju', rezervacija_id=r.rezervacija_id) }}">
+                      <input type="hidden" name="token" value="{{ session.token_preuzimanja }}">
+                      <button class="akcija" type="submit">Započni vožnju</button>
+                      <small>Tek pri preuzimanju vozila u agenciji.</small>
+                    </form>
+                  {% endif %}
+                {% elif r.status_rezervacije == "Realizovana" and r.iznajmljivanje %}
+                  Ugovor {{ r.iznajmljivanje.broj_ugovora }}<br>
+                  Preuzeto {{ r.iznajmljivanje.datum_izdavanja.strftime('%d.%m.%Y. u %H:%M') }}
                 {% elif r.status_rezervacije == "Otkazana" %}
                   Naknada: {{ r.naplata.iznos if r.naplata else '0,00' }} RSD
                 {% else %}—{% endif %}

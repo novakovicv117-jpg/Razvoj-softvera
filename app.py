@@ -544,11 +544,65 @@ def otkazi_rezervaciju(rezervacija_id):
     return redirect(povratak, code=303)
 
 
+def termin_preuzimanja(r, sada):
+    return (sada >= pocetak_rezervacije(r)
+            and sada.astimezone(ZONA_AGENCIJE).date() <= r.datum_do)
+
+
+@app.post("/rezervacije/<int:rezervacija_id>/zapocni")
+def zapocni_voznju(rezervacija_id):
+    token = session.get("token_preuzimanja")
+    if not token or request.form.get("token") != token:
+        abort(400)
+    upit = Rezervacija.query.filter_by(
+        rezervacija_id=rezervacija_id, klijent_id=g.klijent.klijent_id
+    )
+    r = upit.first_or_404()
+    sada = sada_utc()
+    if r.status_rezervacije != "Potvrđena" or not termin_preuzimanja(r, sada):
+        abort(409)
+
+    povratak = url_for("stranica", oznaka="rezervacije")
+    lokalno = sada.astimezone(ZONA_AGENCIJE).replace(tzinfo=None)
+    broj_ugovora = f"UG-{rezervacija_id}"
+    try:
+        # Promena u istoj transakciji izuzima sopstvenu rezervaciju iz provere.
+        promenjeno = upit.filter_by(status_rezervacije="Potvrđena").update(
+            {"status_rezervacije": "Realizovana"}
+        )
+        if not promenjeno:
+            db.session.rollback()
+            abort(409)
+        dostupno = Vozilo.query.filter(
+            Vozilo.vozilo_id == r.vozilo_id,
+            Vozilo.status_vozila == "Dostupno",
+            uslov_raspolozivosti_vozila(lokalno.date(), r.datum_do),
+        ).update({"status_vozila": "U vožnji"}, synchronize_session=False)
+        if not dostupno:
+            db.session.rollback()
+            flash("Vozilo nije dostupno za preuzimanje. Rezervacija ostaje potvrđena.")
+            return redirect(povratak, code=303)
+        db.session.add(Iznajmljivanje(
+            rezervacija_id=rezervacija_id, vozilo_id=r.vozilo_id,
+            datum_izdavanja=lokalno, broj_ugovora=broj_ugovora,
+            status_iznajmljivanja="Aktivno",
+        ))
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash("Vožnja nije započeta. Pokušajte ponovo.")
+    else:
+        flash(f"Vožnja je započeta. Broj ugovora: {broj_ugovora}.")
+    return redirect(povratak, code=303)
+
+
 @app.route("/<oznaka>")
 def stranica(oznaka):
     if oznaka not in stranice:
         abort(404)
     if oznaka == "rezervacije":
+        if "token_preuzimanja" not in session:
+            session["token_preuzimanja"] = token_urlsafe()
         if "token_potvrde" not in session:
             session["token_potvrde"] = token_urlsafe()
         rezervacije = Rezervacija.query.filter_by(
@@ -558,6 +612,7 @@ def stranica(oznaka):
             "rezervacije.html", oznaka=oznaka, rezervacije=rezervacije,
             token_potvrde=session["token_potvrde"],
             sada=sada_utc(), pocetak_rezervacije=pocetak_rezervacije,
+            termin_preuzimanja=termin_preuzimanja,
         )
     if oznaka == "vozila":
         marka = request.args.get("marka", "").strip()
