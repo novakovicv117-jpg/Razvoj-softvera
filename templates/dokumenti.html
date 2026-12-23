@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block sadrzaj %}
+  <h1 class="naslov-najmova">Moji dokumenti</h1>
+  <h2>Ugovori</h2>
+  {% for najam in najmovi %}
+    <article class="najam">
+      <h3>{{ najam.broj_ugovora }} · {{ najam.vozilo.marka }} {{ najam.vozilo.model }}</h3>
+      <p>Preuzeto {{ najam.datum_izdavanja.strftime('%d.%m.%Y. u %H:%M') }}</p>
+      <a class="akcija" href="{{ url_for('preuzmi_ugovor', rezervacija_id=najam.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
+    </article>
+  {% else %}
+    <p>Još nema ugovora.</p>
+  {% endfor %}
+  <h2>Računi</h2>
+  {% for racun in dokumenti %}
+    <article class="najam">
+      <h3>{{ racun.broj_racuna }} · {{ racun.vrsta_naplate }}</h3>
+      <p>{{ racun.datum_racuna.strftime('%d.%m.%Y. u %H:%M') }} · {{ '%.2f'|format(racun.iznos) }} RSD</p>
+      <a class="akcija" href="{{ url_for('preuzmi_racun', naplata_id=racun.naplata_id) }}">Preuzmi račun (PDF)</a>
+    </article>
+  {% else %}
+    <p>Još nema računa.</p>
+  {% endfor %}
+  <p>Račun evidentira obavezu i ne predstavlja potvrdu uplate.</p>
+{% endblock %}

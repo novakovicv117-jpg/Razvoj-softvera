@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block sadrzaj %}
+  {% for poruka in get_flashed_messages() %}
+    <p role="status">{{ poruka }}</p>
+  {% endfor %}
   <h1 class="naslov-najmova">Moja iznajmljivanja</h1>
   {% for status, redovi in grupe.items() %}
     {% set aktivno = status == "Aktivno" %}
@@ -9,6 +12,9 @@
       <article class="najam">
         <h3>{{ najam.vozilo.marka }} {{ najam.vozilo.model }} · {{ najam.vozilo.registarski_broj }}</h3>
         <p>{{ status }} · Ugovor {{ najam.broj_ugovora }}</p>
+        {% if aktivno and upozorenja.get(najam.iznajmljivanje_id) %}
+          <p role="alert"><strong>Upozorenje:</strong> planirani povratak je prošao, a sledeća potvrđena rezervacija počinje {{ upozorenja[najam.iznajmljivanje_id][0].datum_od.strftime('%d.%m.%Y.') }}. Kontaktirajte agenciju da dogovorite dalje postupanje.</p>
+        {% endif %}
         <dl>
           <div><dt>Rezervisani početak</dt><dd>{{ r.datum_od.strftime('%d.%m.%Y.') }} u 10:00</dd></div>
           <div><dt>Preuzimanje</dt><dd>{{ najam.datum_izdavanja.strftime('%d.%m.%Y. u %H:%M') }}</dd></div>
@@ -21,6 +27,15 @@
         </dl>
         {% if najam.ugovor_postoji %}
           <a class="akcija" href="{{ url_for('preuzmi_ugovor', rezervacija_id=r.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
+        {% endif %}
+        {% if aktivno %}
+          <form method="post" action="{{ url_for('zavrsi_iznajmljivanje', iznajmljivanje_id=najam.iznajmljivanje_id) }}">
+            <input type="hidden" name="token" value="{{ token_zavrsetka }}">
+            <button class="akcija" type="submit">Evidentiraj povratak i završi vožnju</button>
+            <small>Potvrdite tek kada je vozilo stvarno vraćeno u agenciju.</small>
+          </form>
+        {% elif najam.naplata and najam.naplata.racun_postoji %}
+          <a class="akcija" href="{{ url_for('preuzmi_racun', naplata_id=najam.naplata.naplata_id) }}">Preuzmi račun (PDF)</a>
         {% endif %}
       </article>
     {% else %}

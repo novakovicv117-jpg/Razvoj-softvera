@@ -5,6 +5,7 @@ from secrets import token_urlsafe
 
 from prijava import registruj_prijavu
 from ugovor import generisi_ugovor, iznos, putanja_ugovora
+from racun import generisi_racun, putanja_racuna
 from flask import send_file
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
@@ -227,6 +228,10 @@ class Servis(db.Model):
 
 class Naplata(db.Model):
     __tablename__ = "naplata"
+
+    @property
+    def racun_postoji(self):
+        return putanja_racuna(app.instance_path, self.broj_racuna).is_file()
     __table_args__ = (
         CheckConstraint(
             "vrsta_naplate IN ('Iznajmljivanje', 'Kasno otkazivanje')",
@@ -525,6 +530,17 @@ def pocetak_rezervacije(r):
     return datetime.combine(r.datum_od, time(10), tzinfo=ZONA_AGENCIJE)
 
 
+def izracunaj_naknadu_za_otkazivanje(r, sada):
+    """Vraća preostalo vreme i naknadu; None označava da je termin već počeo."""
+    preostalo = pocetak_rezervacije(r).astimezone(timezone.utc) - sada
+    if preostalo <= timedelta(0):
+        return None, None
+    kasno = preostalo < timedelta(hours=48)
+    if kasno and r.ugovorena_cena_po_danu is None:
+        raise ValueError("Potvrđena rezervacija nema ugovorenu cenu.")
+    return preostalo, r.ugovorena_cena_po_danu if kasno else Decimal("0.00")
+
+
 def sada_utc():
     return datetime.now(timezone.utc)
 
@@ -538,15 +554,15 @@ def otkazi_rezervaciju(rezervacija_id):
     povratak = url_for("stranica", oznaka="rezervacije")
     sada = sada_utc()
     pocetak = pocetak_rezervacije(r)
-    preostalo = pocetak.astimezone(timezone.utc) - sada
-    if r.status_rezervacije != "Potvrđena" or preostalo <= timedelta(0):
+    try:
+        preostalo, naknada = izracunaj_naknadu_za_otkazivanje(r, sada)
+    except ValueError:
+        abort(409)
+    if r.status_rezervacije != "Potvrđena" or preostalo is None:
         flash("Otkazivanje je moguće samo za potvrđenu rezervaciju pre početka termina.")
         return redirect(povratak, code=303)
 
     kasno = preostalo < timedelta(hours=48)
-    if kasno and r.ugovorena_cena_po_danu is None:
-        abort(409)
-    naknada = r.ugovorena_cena_po_danu if kasno else Decimal("0.00")
     pregled = [rezervacija_id, str(naknada), kasno]
     if request.method == "GET":
         token = token_urlsafe()
@@ -559,6 +575,8 @@ def otkazi_rezervaciju(rezervacija_id):
         return redirect(request.path, code=303)
 
     lokalno = sada.astimezone(ZONA_AGENCIJE).replace(tzinfo=None)
+    putanja = None
+    kreiran = False
     try:
         broj = upit.filter_by(status_rezervacije="Potvrđena").update({
             "status_rezervacije": "Otkazana", "datum_otkazivanja": lokalno,
@@ -567,14 +585,23 @@ def otkazi_rezervaciju(rezervacija_id):
             db.session.rollback()
             abort(409)
         if kasno:
-            db.session.add(Naplata(
+            racun = Naplata(
                 rezervacija_id=rezervacija_id, iznos=naknada,
                 broj_racuna=f"OTK-{rezervacija_id}", datum_racuna=lokalno,
                 vrsta_naplate="Kasno otkazivanje",
-            ))
+            )
+            db.session.add(racun)
+            db.session.flush()
+            putanja = putanja_racuna(app.instance_path, racun.broj_racuna)
+            putanja.parent.mkdir(parents=True, exist_ok=True)
+            with putanja.open("xb") as fajl:
+                kreiran = True
+                fajl.write(generisi_racun(racun))
         db.session.commit()
-    except SQLAlchemyError:
+    except Exception:
         db.session.rollback()
+        if kreiran and putanja:
+            putanja.unlink(missing_ok=True)
         flash("Otkazivanje nije uspelo. Pokušajte ponovo.")
     else:
         flash(f"Rezervacija je otkazana. Naknada: {naknada} RSD.")
@@ -585,6 +612,27 @@ def otkazi_rezervaciju(rezervacija_id):
 def termin_preuzimanja(r, sada):
     return (sada >= pocetak_rezervacije(r)
             and sada.astimezone(ZONA_AGENCIJE).date() <= r.datum_do)
+
+
+def izracunaj_ukupan_iznos(rezervacija, datum_vracanja):
+    """Obračun od rezervisanog početka do kasnijeg planiranog/stvarnog povratka."""
+    kraj = max(rezervacija.datum_do, datum_vracanja.date())
+    dani = (kraj - rezervacija.datum_od).days + 1
+    return rezervacija.ugovorena_cena_po_danu * dani
+
+
+def sledece_ugrozene_rezervacije(najam, danas):
+    """Rezervacije koje su počele nakon plana, dok prethodni najam još traje."""
+    r = najam.rezervacija
+    if danas <= r.datum_do:
+        return []
+    return Rezervacija.query.filter(
+        Rezervacija.vozilo_id == najam.vozilo_id,
+        Rezervacija.rezervacija_id != r.rezervacija_id,
+        Rezervacija.status_rezervacije == "Potvrđena",
+        Rezervacija.datum_od > r.datum_do,
+        Rezervacija.datum_od <= danas,
+    ).order_by(Rezervacija.datum_od).all()
 
 
 @app.post("/rezervacije/<int:rezervacija_id>/zapocni")
@@ -660,6 +708,95 @@ def preuzmi_ugovor(rezervacija_id):
     return odgovor
 
 
+@app.post("/iznajmljivanja/<int:iznajmljivanje_id>/zavrsi")
+def zavrsi_iznajmljivanje(iznajmljivanje_id):
+    token = session.get("token_zavrsetka")
+    if not token or request.form.get("token") != token:
+        abort(400)
+    najam = (
+        Iznajmljivanje.query.join(Iznajmljivanje.rezervacija)
+        .filter(Iznajmljivanje.iznajmljivanje_id == iznajmljivanje_id,
+                Rezervacija.klijent_id == g.klijent.klijent_id)
+        .first_or_404()
+    )
+    if najam.status_iznajmljivanja != "Aktivno" or najam.rezervacija.ugovorena_cena_po_danu is None:
+        abort(409)
+
+    lokalno = sada_utc().astimezone(ZONA_AGENCIJE).replace(tzinfo=None)
+    r = najam.rezervacija
+    ukupno = izracunaj_ukupan_iznos(r, lokalno)
+    racun = Naplata(
+        rezervacija_id=r.rezervacija_id,
+        iznajmljivanje_id=najam.iznajmljivanje_id,
+        broj_racuna=f"R-{najam.iznajmljivanje_id}",
+        iznos=ukupno,
+        datum_racuna=lokalno,
+        vrsta_naplate="Iznajmljivanje",
+    )
+    putanja = putanja_racuna(app.instance_path, racun.broj_racuna)
+    kreiran = False
+    try:
+        # Uslov statusa sprečava da se isti najam završi i naplati dva puta.
+        promenjeno = Iznajmljivanje.query.filter_by(
+            iznajmljivanje_id=iznajmljivanje_id,
+            status_iznajmljivanja="Aktivno",
+        ).update({"status_iznajmljivanja": "Završeno",
+                  "datum_vracanja": lokalno, "ukupan_iznos": ukupno})
+        if not promenjeno:
+            db.session.rollback()
+            return "Najam je već završen.", 409
+        najam.status_iznajmljivanja = "Završeno"
+        najam.datum_vracanja = lokalno
+        najam.ukupan_iznos = ukupno
+        db.session.add(racun)
+        db.session.flush()
+        pdf = generisi_racun(racun)
+        putanja.parent.mkdir(parents=True, exist_ok=True)
+        with putanja.open("xb") as fajl:
+            kreiran = True
+            fajl.write(pdf)
+        Vozilo.query.filter_by(vozilo_id=najam.vozilo_id).update(
+            {"status_vozila": "Dostupno"}
+        )
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Neuspešan završetak iznajmljivanja %s", iznajmljivanje_id)
+        if kreiran:
+            putanja.unlink(missing_ok=True)
+        flash("Povratak nije evidentiran. Pokušajte ponovo.")
+        return redirect(url_for("stranica", oznaka="iznajmljivanja"), code=303)
+
+    sledece = Rezervacija.query.filter(
+        Rezervacija.vozilo_id == najam.vozilo_id,
+        Rezervacija.rezervacija_id != r.rezervacija_id,
+        Rezervacija.status_rezervacije == "Potvrđena",
+        Rezervacija.datum_od > r.datum_do,
+        Rezervacija.datum_od <= lokalno.date(),
+    ).order_by(Rezervacija.datum_od).all()
+    flash(f"Povratak je evidentiran. Konačan iznos je {iznos(ukupno)}. Račun {racun.broj_racuna} je spreman.")
+    if sledece:
+        datumi = ", ".join(x.datum_od.strftime("%d.%m.%Y.") for x in sledece)
+        flash(f"Upozorenje: kašnjenje može da ugrozi sledeću potvrđenu rezervaciju ({datumi}).")
+    return redirect(url_for("stranica", oznaka="iznajmljivanja"), code=303)
+
+
+@app.get("/racuni/<int:naplata_id>/preuzmi")
+def preuzmi_racun(naplata_id):
+    racun = (
+        Naplata.query.join(Naplata.rezervacija)
+        .filter(Naplata.naplata_id == naplata_id,
+                Rezervacija.klijent_id == g.klijent.klijent_id)
+        .first_or_404()
+    )
+    putanja = putanja_racuna(app.instance_path, racun.broj_racuna)
+    if not putanja.is_file():
+        abort(404)
+    odgovor = send_file(putanja, as_attachment=True, mimetype="application/pdf")
+    odgovor.cache_control.no_store = True
+    return odgovor
+
+
 @app.route("/<oznaka>")
 def stranica(oznaka):
     if oznaka not in stranice:
@@ -674,6 +811,8 @@ def stranica(oznaka):
             .all()
         )
         grupe = {"Aktivno": [], "Završeno": []}
+        upozorenja = {}
+        danas = sada_utc().astimezone(ZONA_AGENCIJE).date()
         for najam in najmovi:
             r = najam.rezervacija
             ukupno = najam.ukupan_iznos
@@ -681,7 +820,32 @@ def stranica(oznaka):
                 dani = (r.datum_do - r.datum_od).days + 1
                 ukupno = r.ugovorena_cena_po_danu * dani if r.ugovorena_cena_po_danu is not None else None
             grupe[najam.status_iznajmljivanja].append((najam, ukupno))
-        return render_template("iznajmljivanja.html", oznaka=oznaka, grupe=grupe, iznos=iznos)
+            if najam.status_iznajmljivanja == "Aktivno":
+                ugrozene = sledece_ugrozene_rezervacije(najam, danas)
+                if ugrozene:
+                    upozorenja[najam.iznajmljivanje_id] = ugrozene
+        if "token_zavrsetka" not in session:
+            session["token_zavrsetka"] = token_urlsafe()
+        return render_template("iznajmljivanja.html", oznaka=oznaka, grupe=grupe,
+                               iznos=iznos, token_zavrsetka=session["token_zavrsetka"],
+                               upozorenja=upozorenja)
+    if oznaka == "dokumenti":
+        dokumenti = (
+            Naplata.query.join(Naplata.rezervacija)
+            .filter(Rezervacija.klijent_id == g.klijent.klijent_id)
+            .order_by(Naplata.datum_racuna.desc()).all()
+        )
+        najmovi = (
+            Iznajmljivanje.query.join(Iznajmljivanje.rezervacija)
+            .filter(Rezervacija.klijent_id == g.klijent.klijent_id)
+            .options(db.joinedload(Iznajmljivanje.vozilo),
+                     db.joinedload(Iznajmljivanje.rezervacija))
+            .order_by(Iznajmljivanje.datum_izdavanja.desc()).all()
+        )
+        racuni = [racun for racun in dokumenti if racun.racun_postoji]
+        ugovori = [najam for najam in najmovi if najam.ugovor_postoji]
+        return render_template("dokumenti.html", oznaka=oznaka,
+                               najmovi=ugovori, dokumenti=racuni)
     if oznaka == "rezervacije":
         if "token_preuzimanja" not in session:
             session["token_preuzimanja"] = token_urlsafe()
