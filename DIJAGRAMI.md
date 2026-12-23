@@ -123,13 +123,13 @@ Model prikazuje šest tabela iz [SQLAlchemy modela](app.py). Oznaka PK predstavl
 
 ```mermaid
 erDiagram
-    KLIJENT ||--o{ REZERVACIJA : pravi
-    VOZILO ||--o{ REZERVACIJA : rezervisano_za
-    REZERVACIJA ||--o| IZNAJMLJIVANJE : prelazi_u
-    VOZILO ||--o{ IZNAJMLJIVANJE : koristi_se_u
-    VOZILO ||--o{ SERVIS : ima
-    REZERVACIJA ||--o| NAPLATA : evidentira
-    IZNAJMLJIVANJE o|--o| NAPLATA : moze_imati
+    KLIJENT ||--o{ REZERVACIJA : ""
+    VOZILO ||--o{ REZERVACIJA : ""
+    REZERVACIJA ||--o| IZNAJMLJIVANJE : ""
+    VOZILO ||--o{ IZNAJMLJIVANJE : ""
+    VOZILO ||--o{ SERVIS : ""
+    REZERVACIJA ||--o| NAPLATA : ""
+    IZNAJMLJIVANJE o|--o| NAPLATA : ""
     KLIJENT {
       int klijent_id PK
       string ime
