@@ -5,14 +5,60 @@
     <h1>Prijava</h1>
     <p>Unesite sva polja. Za ovu demonstraciju koristite samo izmišljene podatke.</p>
     {% if greska %}<p role="alert">{{ greska }}</p>{% endif %}
-    <form method="post" action="{{ url_for('prijava') }}">
+    {% set greske = greske|default({}) %}
+    <form method="post" action="{{ url_for('prijava') }}" novalidate id="forma-prijave">
       {% for kljuc, (naziv, tip, duzina) in polja.items() %}
-        <label>{{ naziv }}
-          <input name="{{ kljuc }}" type="{{ tip }}" maxlength="{{ duzina }}"
-                 value="{{ podaci.get(kljuc, '') }}" required>
-        </label>
+        <div>
+          <label for="prijava-{{ kljuc }}">{{ naziv }}</label>
+          <input id="prijava-{{ kljuc }}" name="{{ kljuc }}" type="{{ tip }}" maxlength="{{ duzina }}"
+                 value="{{ podaci.get(kljuc, '') }}" required data-naziv="{{ naziv }}"
+                 aria-describedby="greska-{{ kljuc }}"{% if greske.get(kljuc) %} aria-invalid="true"{% endif %}
+                 {% if kljuc == 'broj_vozacke_dozvole' %}inputmode="numeric" minlength="9" pattern="[0-9]{9,50}"{% endif %}>
+          <span class="greska-polja" id="greska-{{ kljuc }}" aria-live="polite">{{ greske.get(kljuc, '') }}</span>
+        </div>
       {% endfor %}
       <button class="akcija">Nastavi</button>
     </form>
   </section>
+  <script>
+    const formaPrijave = document.getElementById("forma-prijave");
+    function proveriPolje(polje) {
+      const v = polje.value.trim();
+      const naziv = polje.dataset.naziv;
+      if (!v) return "Polje „" + naziv + "“ je obavezno.";
+      if (v.length > polje.maxLength) return "Polje „" + naziv + "“ može imati najviše " + polje.maxLength + " znakova.";
+      if (["ime", "prezime"].includes(polje.name) &&
+          (!/\p{L}/u.test(v) || !/^[\p{L} '’.\-]+$/u.test(v)))
+        return "Polje „" + naziv + "“ ne sme sadržati brojeve ili nedozvoljene znakove.";
+      if (polje.name === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))
+        return "Email adresa mora sadržati @ i ispravan domen.";
+      if (polje.name === "telefon" &&
+          (!/^\+?[0-9 ()\/-]+$/.test(v) || (v.match(/[0-9]/g) || []).length < 6))
+        return "Broj telefona mora sadržati najmanje 6 cifara, bez slova.";
+      if (polje.name === "broj_vozacke_dozvole" && !/^[0-9]{9,50}$/.test(v))
+        return "Broj vozačke dozvole mora sadržati najmanje 9 cifara, bez slova i drugih znakova.";
+      return "";
+    }
+    function prikaziGresku(polje, poruka) {
+      document.getElementById("greska-" + polje.name).textContent = poruka;
+      if (poruka) polje.setAttribute("aria-invalid", "true");
+      else polje.removeAttribute("aria-invalid");
+    }
+    formaPrijave.addEventListener("submit", function (dogadjaj) {
+      let prvo = null;
+      for (const polje of formaPrijave.querySelectorAll("input")) {
+        const poruka = proveriPolje(polje);
+        prikaziGresku(polje, poruka);
+        if (poruka && !prvo) prvo = polje;
+      }
+      if (prvo) {
+        dogadjaj.preventDefault();
+        prvo.focus();
+      }
+    });
+    formaPrijave.addEventListener("input", function (dogadjaj) {
+      const polje = dogadjaj.target;
+      if (polje.matches('input[aria-invalid="true"]')) prikaziGresku(polje, proveriPolje(polje));
+    });
+  </script>
 {% endblock %}

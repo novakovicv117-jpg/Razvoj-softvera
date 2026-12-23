@@ -17,17 +17,26 @@ POLJA = {
 
 
 def proveri(podaci):
+    greske = {}
     for kljuc, (naziv, _, duzina) in POLJA.items():
-        if not podaci[kljuc] or len(podaci[kljuc]) > duzina:
-            return f"Polje „{naziv}“ je obavezno i prima do {duzina} znakova."
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", podaci["email"]):
-        return "Unesite ispravnu email adresu."
-    telefon = podaci["telefon"]
-    if not re.fullmatch(r"\+?[0-9 ()/-]+", telefon) or sum(c.isdigit() for c in telefon) < 6:
-        return "Unesite ispravan telefon sa najmanje šest cifara."
-    for polje in ("ime", "prezime"):
-        if not any(c.isalpha() for c in podaci[polje]):
-            return "Ime i prezime moraju sadržati slova."
+        vrednost = podaci.get(kljuc, "").strip()
+        if not vrednost:
+            greske[kljuc] = f"Polje „{naziv}“ je obavezno."
+        elif len(vrednost) > duzina:
+            greske[kljuc] = f"Polje „{naziv}“ može imati najviše {duzina} znakova."
+        elif kljuc in ("ime", "prezime"):
+            if not any(c.isalpha() for c in vrednost) or not all(
+                c.isalpha() or c in " -'’." for c in vrednost
+            ):
+                greske[kljuc] = f"Polje „{naziv}“ ne sme sadržati brojeve ili nedozvoljene znakove."
+        elif kljuc == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", vrednost):
+            greske[kljuc] = "Email adresa mora sadržati @ i ispravan domen."
+        elif kljuc == "telefon":
+            if not re.fullmatch(r"\+?[0-9 ()/-]+", vrednost) or sum(c in "0123456789" for c in vrednost) < 6:
+                greske[kljuc] = "Broj telefona mora sadržati najmanje 6 cifara, bez slova."
+        elif kljuc == "broj_vozacke_dozvole" and not re.fullmatch(r"[0-9]{9,50}", vrednost):
+            greske[kljuc] = "Broj vozačke dozvole mora sadržati najmanje 9 cifara, bez slova i drugih znakova."
+    return greske
 
 
 def registruj_prijavu(app, db, Klijent, stranice):
@@ -57,9 +66,10 @@ def registruj_prijavu(app, db, Klijent, stranice):
             return render_template("prijava.html", polja=POLJA, podaci=podaci,
                                    greska=poruka), status
 
-        poruka = proveri(podaci)
-        if poruka:
-            return greska(poruka)
+        greske = proveri(podaci)
+        if greske:
+            return render_template("prijava.html", polja=POLJA, podaci=podaci,
+                                   greske=greske), 400
         try:
             klijent = Klijent.query.filter_by(
                 broj_vozacke_dozvole=podaci["broj_vozacke_dozvole"]

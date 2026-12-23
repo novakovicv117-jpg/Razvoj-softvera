@@ -144,3 +144,16 @@ tbody tr:hover { background: #f1f8f6; }
 .najam dt, .najam p { color: #536578; font-size: .9rem; }
 .najam dd { font-weight: 600; }
 .najam dd:last-child { color: #00665d; }
+
+/* Validacija podataka pri prijavi */
+.prijava input[aria-invalid="true"] {
+  border: 2px solid #a51d2d;
+  background: #fff5f5;
+}
+.prijava .greska-polja {
+  display: block;
+  color: #912020;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.prijava .greska-polja:empty { display: none; }
