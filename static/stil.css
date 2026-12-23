@@ -125,3 +125,22 @@ tbody tr:hover { background: #f1f8f6; }
   font: inherit;
 }
 .provera-raspolozivosti button { font: inherit; cursor: pointer; }
+
+.naslov-najmova { margin-top: 2rem; font-size: clamp(1.75rem, 5vw, 3rem); }
+.najam {
+  background: white;
+  border: 1px solid #dce4ec;
+  border-radius: .8rem;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+.najam h3, .najam p, .najam dd { margin: 0; }
+.najam dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 1rem;
+}
+.najam dt, .najam p { color: #536578; font-size: .9rem; }
+.najam dd { font-weight: 600; }
+.najam dd:last-child { color: #00665d; }

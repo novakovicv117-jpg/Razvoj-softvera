@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block sadrzaj %}
+  <h1 class="naslov-najmova">Moja iznajmljivanja</h1>
+  {% for status, redovi in grupe.items() %}
+    {% set aktivno = status == "Aktivno" %}
+    <h2>{{ "Aktivna" if aktivno else "Završena" }} iznajmljivanja ({{ redovi|length }})</h2>
+    {% for najam, ukupno in redovi %}
+      {% set r = najam.rezervacija %}
+      <article class="najam">
+        <h3>{{ najam.vozilo.marka }} {{ najam.vozilo.model }} · {{ najam.vozilo.registarski_broj }}</h3>
+        <p>{{ status }} · Ugovor {{ najam.broj_ugovora }}</p>
+        <dl>
+          <div><dt>Rezervisani početak</dt><dd>{{ r.datum_od.strftime('%d.%m.%Y.') }} u 10:00</dd></div>
+          <div><dt>Preuzimanje</dt><dd>{{ najam.datum_izdavanja.strftime('%d.%m.%Y. u %H:%M') }}</dd></div>
+          <div><dt>Planirani povratak</dt><dd>{{ r.datum_do.strftime('%d.%m.%Y.') }}</dd></div>
+          {% if not aktivno %}
+            <div><dt>Stvarni povratak</dt><dd>{{ najam.datum_vracanja.strftime('%d.%m.%Y. u %H:%M') if najam.datum_vracanja else '—' }}</dd></div>
+          {% endif %}
+          <div><dt>Ugovorena cena po danu</dt><dd>{{ iznos(r.ugovorena_cena_po_danu) if r.ugovorena_cena_po_danu is not none else '—' }}</dd></div>
+          <div><dt>{{ "Procenjeni" if aktivno else "Konačni" }} iznos</dt><dd>{{ iznos(ukupno) if ukupno is not none else '—' }}</dd></div>
+        </dl>
+        {% if najam.ugovor_postoji %}
+          <a href="{{ url_for('preuzmi_ugovor', rezervacija_id=r.rezervacija_id) }}">Preuzmi ugovor (PDF)</a>
+        {% endif %}
+      </article>
+    {% else %}
+      <p>Nemate {{ "aktivnih" if aktivno else "završenih" }} iznajmljivanja.</p>
+    {% endfor %}
+  {% endfor %}
+  <p><a class="akcija" href="{{ url_for('stranica', oznaka='vozila') }}">Pronađi vozilo</a></p>
+{% endblock %}

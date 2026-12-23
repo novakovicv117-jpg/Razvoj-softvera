@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from secrets import token_urlsafe
 
 from prijava import registruj_prijavu
-from ugovor import generisi_ugovor, putanja_ugovora
+from ugovor import generisi_ugovor, iznos, putanja_ugovora
 from flask import send_file
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
@@ -633,6 +633,24 @@ def preuzmi_ugovor(rezervacija_id):
 def stranica(oznaka):
     if oznaka not in stranice:
         abort(404)
+    if oznaka == "iznajmljivanja":
+        najmovi = (
+            Iznajmljivanje.query.join(Iznajmljivanje.rezervacija)
+            .filter(Rezervacija.klijent_id == g.klijent.klijent_id)
+            .options(db.joinedload(Iznajmljivanje.vozilo),
+                     db.joinedload(Iznajmljivanje.rezervacija))
+            .order_by(Iznajmljivanje.datum_izdavanja.desc())
+            .all()
+        )
+        grupe = {"Aktivno": [], "Završeno": []}
+        for najam in najmovi:
+            r = najam.rezervacija
+            ukupno = najam.ukupan_iznos
+            if najam.status_iznajmljivanja == "Aktivno":
+                dani = (r.datum_do - r.datum_od).days + 1
+                ukupno = r.ugovorena_cena_po_danu * dani if r.ugovorena_cena_po_danu is not None else None
+            grupe[najam.status_iznajmljivanja].append((najam, ukupno))
+        return render_template("iznajmljivanja.html", oznaka=oznaka, grupe=grupe, iznos=iznos)
     if oznaka == "rezervacije":
         if "token_preuzimanja" not in session:
             session["token_preuzimanja"] = token_urlsafe()
