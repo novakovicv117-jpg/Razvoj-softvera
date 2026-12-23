@@ -517,6 +517,7 @@ def potvrdi_rezervaciju(rezervacija_id):
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
+        app.logger.exception("Potvrđivanje rezervacije %s nije uspelo", rezervacija_id)
         flash("Potvrđivanje nije uspelo. Pokušajte ponovo.")
     else:
         flash("Rezervacija je potvrđena.")
